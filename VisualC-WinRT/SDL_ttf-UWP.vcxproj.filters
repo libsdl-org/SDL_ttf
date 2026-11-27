@@ -45,6 +45,9 @@
     <ClCompile Include="..\external\freetype\src\base\ftgasp.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
+    <ClCompile Include="..\external\freetype\src\base\ftglyph.c">
+      <Filter>Sources\FreeType</Filter>
+    </ClCompile>
     <ClCompile Include="..\external\freetype\src\base\ftgxval.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
@@ -81,13 +84,13 @@
     <ClCompile Include="..\external\freetype\src\bdf\bdf.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
-    <ClCompile Include="..\external\freetype\src\cff\cff.c">
-      <Filter>Sources\FreeType</Filter>
-    </ClCompile>
     <ClCompile Include="..\external\freetype\src\cache\ftcache.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
-    <ClCompile Include="..\external\freetype\src\base\ftglyph.c">
+    <ClCompile Include="..\external\freetype\src\cff\cff.c">
+      <Filter>Sources\FreeType</Filter>
+    </ClCompile>
+    <ClCompile Include="..\external\freetype\src\cid\type1cid.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
     <ClCompile Include="..\external\freetype\src\gzip\ftgzip.c">
@@ -120,10 +123,10 @@
     <ClCompile Include="..\external\freetype\src\sfnt\sfnt.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
-    <ClCompile Include="..\external\freetype\src\smooth\smooth.c">
+    <ClCompile Include="..\external\freetype\src\svg\svg.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
-    <ClCompile Include="..\external\freetype\src\svg\svg.c">
+    <ClCompile Include="..\external\freetype\src\smooth\smooth.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
     <ClCompile Include="..\external\freetype\src\truetype\truetype.c">
@@ -132,145 +135,13 @@
     <ClCompile Include="..\external\freetype\src\type1\type1.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
-    <ClCompile Include="..\external\freetype\src\cid\type1cid.c">
-      <Filter>Sources\FreeType</Filter>
-    </ClCompile>
     <ClCompile Include="..\external\freetype\src\type42\type42.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
     <ClCompile Include="..\external\freetype\src\winfonts\winfnt.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-aat-layout.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-aat-map.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-blob.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-buffer.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-buffer-serialize.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-common.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-face.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-fallback-shape.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-font.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ft.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ms-feature-ranges.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-number.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-cff1-table.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-cff2-table.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-face.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-font.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-layout.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-map.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-math.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-metrics.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-arabic.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-default.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-hangul.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-indic.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-indic-table.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-khmer.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-myanmar.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-syllabic.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-thai.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-use.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-vowel-constraints.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-fallback.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-tag.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-var.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-set.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-shape.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-shape-plan.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-shaper.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-static.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ucd.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-unicode.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-complex-hebrew.cc">
-      <Filter>Sources\HarfBuzz</Filter>
-    </ClCompile>
-    <ClCompile Include="..\external\harfbuzz\src\hb-ot-shape-normalize.cc">
+    <ClCompile Include="..\external\harfbuzz\src\harfbuzz.cc">
       <Filter>Sources\HarfBuzz</Filter>
     </ClCompile>
   </ItemGroup>
