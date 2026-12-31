@@ -489,6 +489,32 @@ static void BG_Blended_Color(const TTF_Image *image, Uint32 *destination, Sint32
     }
 }
 
+// Blend LCD subpixel coverage over a translucent background pixel
+static Uint32 Blend_LCD_Translucent(Uint32 coverage, Uint32 bg, const SDL_Color *fg)
+{
+    const Uint32 cov_r = (coverage >> 16) & 0xff;
+    const Uint32 cov_g = (coverage >> 8) & 0xff;
+    const Uint32 cov_b = (coverage >> 0) & 0xff;
+    const Uint32 cov_a = SDL_max(cov_r, SDL_max(cov_g, cov_b));
+    const Uint32 bg_a = (bg >> 24) & 0xff;
+    const Uint32 bg_r = (bg >> 16) & 0xff;
+    const Uint32 bg_g = (bg >> 8) & 0xff;
+    const Uint32 bg_b = (bg >> 0) & 0xff;
+
+    // The strongest subpixel coverage is used as the alpha, in units of 255*255
+    const Uint32 a = cov_a * 255 + bg_a * (255 - cov_a);
+    if (a == 0) {
+        return 0;
+    }
+
+    // Composite each channel premultiplied, in units of 255*255*255, and divide the alpha back out
+    const Uint32 r = (fg->r * cov_r * 255 + bg_r * bg_a * (255 - cov_r) + a / 2) / a;
+    const Uint32 g = (fg->g * cov_g * 255 + bg_g * bg_a * (255 - cov_g) + a / 2) / a;
+    const Uint32 b = (fg->b * cov_b * 255 + bg_b * bg_a * (255 - cov_b) + a / 2) / a;
+
+    return (DIVIDE_BY_255(a + 127) << 24) | (r << 16) | (g << 8) | b;
+}
+
 // Blend with LCD rendering
 static void BG_Blended_LCD(const TTF_Image *image, Uint32 *destination, Sint32 srcskip, Uint32 dstskip, SDL_Color *fg)
 {
@@ -517,28 +543,32 @@ static void BG_Blended_LCD(const TTF_Image *image, Uint32 *destination, Sint32 s
                     bg = *dst;
 
                     bg_a = bg & 0xff000000;
-                    bg_r = (bg >> 16) & 0xff;
-                    bg_g = (bg >> 8) & 0xff;
-                    bg_b = (bg >> 0) & 0xff;
+                    if (bg_a == 0xff000000) {
+                        bg_r = (bg >> 16) & 0xff;
+                        bg_g = (bg >> 8) & 0xff;
+                        bg_b = (bg >> 0) & 0xff;
 
-                    r = (tmp >> 16) & 0xff;
-                    g = (tmp >> 8) & 0xff;
-                    b = (tmp >> 0) & 0xff;
+                        r = (tmp >> 16) & 0xff;
+                        g = (tmp >> 8) & 0xff;
+                        b = (tmp >> 0) & 0xff;
 
-                    r = fg_r * r + bg_r * (255 - r) + 127;
-                    r = DIVIDE_BY_255(r);
+                        r = fg_r * r + bg_r * (255 - r) + 127;
+                        r = DIVIDE_BY_255(r);
 
-                    g = fg_g * g + bg_g * (255 - g) + 127;
-                    g = DIVIDE_BY_255(g);
+                        g = fg_g * g + bg_g * (255 - g) + 127;
+                        g = DIVIDE_BY_255(g);
 
-                    b = fg_b * b + bg_b * (255 - b) + 127;
-                    b = DIVIDE_BY_255(b);
+                        b = fg_b * b + bg_b * (255 - b) + 127;
+                        b = DIVIDE_BY_255(b);
 
-                    r <<= 16;
-                    g <<= 8;
-                    b <<= 0;
+                        r <<= 16;
+                        g <<= 8;
+                        b <<= 0;
 
-                    *dst = r | g | b | bg_a;
+                        *dst = r | g | b | bg_a;
+                    } else {
+                        *dst = Blend_LCD_Translucent(tmp, bg, fg);
+                    }
                 }
                 dst++;
 
@@ -1767,7 +1797,7 @@ static SDL_Surface* Create_Surface_LCD(int width, int height, SDL_Color fg, SDL_
     bgcolor = (((Uint32)bg.a) << 24) | (bg.r << 16) | (bg.g << 8) | bg.b;
 
     // Underline/Strikethrough color style
-    *color = (((Uint32)bg.a) << 24) | (fg.r << 16) | (fg.g << 8) | fg.b;
+    *color = 0xff000000 | (fg.r << 16) | (fg.g << 8) | fg.b;
 
     // Create the target surface if required
     if (width != 0) {
