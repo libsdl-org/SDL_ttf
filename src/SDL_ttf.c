@@ -3527,6 +3527,7 @@ static bool ReplaceGlyphPositions(GlyphPositions *positions, int start, int leng
 
 static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions);
 
+// Returns the index of the first glyph position after the span
 static int FillFallbackSpan(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions, int start, int stop)
 {
     // Set the starting offset
@@ -3552,15 +3553,39 @@ static int FillFallbackSpan(TTF_Font *font, const char *text, size_t length, TTF
     }
     max_offset = end_offset;
 
+    // Replace every glyph in those clusters, so they aren't drawn twice
+    while (start > 0 && positions->pos[start - 1].offset >= min_offset && positions->pos[start - 1].offset < max_offset) {
+        --start;
+    }
+    while (stop < positions->len && positions->pos[stop].offset >= min_offset && positions->pos[stop].offset < max_offset) {
+        ++stop;
+    }
+
     GlyphPositions span;
     SDL_zero(span);
     int span_length = (max_offset - min_offset);
     CollectGlyphsWithFallbacks(font, text + min_offset, span_length, direction, script, &span);
-    if (span.len > 0) {
-        ReplaceGlyphPositions(positions, start, (stop - start), &span);
-        SDL_free(span.pos);
+
+    // Only use the fallback glyphs if they're missing fewer characters than what they replace
+    int missing = 0, span_missing = 0;
+    for (int i = start; i < stop; ++i) {
+        if (positions->pos[i].index == 0) {
+            ++missing;
+        }
     }
-    return span.len;
+    for (int i = 0; i < span.len; ++i) {
+        if (span.pos[i].index == 0) {
+            ++span_missing;
+        }
+    }
+
+    int next = stop;
+    if (span.len > 0 && span_missing < missing) {
+        ReplaceGlyphPositions(positions, start, (stop - start), &span);
+        next = start + span.len;
+    }
+    SDL_free(span.pos);
+    return next;
 }
 
 static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions)
@@ -3590,11 +3615,8 @@ static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t 
                     start = i;
                 }
             } else if (start >= 0) {
-                // Fill in this span with the fallback font
-                int replaced = FillFallbackSpan(fallback->font, text, length, direction, script, positions, start, i);
-                if (replaced > 0) {
-                    i = start + replaced;
-                }
+                // Fill in this span with the fallback font, and continue scanning after it
+                i = FillFallbackSpan(fallback->font, text, length, direction, script, positions, start, i) - 1;
                 start = -1;
             }
         }
