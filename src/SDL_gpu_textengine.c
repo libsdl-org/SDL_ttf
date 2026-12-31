@@ -84,6 +84,7 @@ typedef struct TTF_GPUTextEngineData
 {
     SDL_GPUDevice *device;
     SDL_HashTable *fonts;
+    char font_property[64];
     AtlasTexture *atlas;
     int atlas_texture_size;
     TTF_GPUTextEngineWinding winding;
@@ -854,6 +855,16 @@ static void NukeGlyph(const void *value)
     ReleaseGlyph(glyph);
 }
 
+static void SDLCALL FontClosed(void *userdata, void *value)
+{
+    TTF_GPUTextEngineData *enginedata = (TTF_GPUTextEngineData *)userdata;
+    TTF_GPUTextEngineFontData *data = (TTF_GPUTextEngineFontData *)value;
+
+    if (enginedata->fonts) {
+        SDL_RemoveFromHashTable(enginedata->fonts, data->font);
+    }
+}
+
 static TTF_GPUTextEngineFontData *CreateFontData(TTF_GPUTextEngineData *enginedata, TTF_Font *font, Uint32 font_generation)
 {
     TTF_GPUTextEngineFontData *data = (TTF_GPUTextEngineFontData *)SDL_calloc(1, sizeof(*data));
@@ -873,7 +884,21 @@ static TTF_GPUTextEngineFontData *CreateFontData(TTF_GPUTextEngineData *engineda
         return NULL;
     }
 
+    // Release the glyphs when the font is closed. If this fails, FontClosed() has already removed the font data.
+    if (!SDL_SetPointerPropertyWithCleanup(TTF_GetFontProperties(font), enginedata->font_property, data, FontClosed, enginedata)) {
+        return NULL;
+    }
+
     return data;
+}
+
+static bool SDLCALL DetachFontData(void *userdata, const SDL_HashTable *table, const void *key, const void *value)
+{
+    TTF_GPUTextEngineData *enginedata = (TTF_GPUTextEngineData *)userdata;
+    TTF_Font *font = (TTF_Font *)key;
+
+    SDL_ClearProperty(TTF_GetFontProperties(font), enginedata->font_property);
+    return true;
 }
 
 static void DestroyEngineData(TTF_GPUTextEngineData *data)
@@ -883,7 +908,11 @@ static void DestroyEngineData(TTF_GPUTextEngineData *data)
     }
 
     if (data->fonts) {
-        SDL_DestroyHashTable(data->fonts);
+        // Clear our properties from the fonts that are still open
+        SDL_HashTable *fonts = data->fonts;
+        data->fonts = NULL;
+        SDL_IterateHashTable(fonts, DetachFontData, data);
+        SDL_DestroyHashTable(fonts);
     }
 
     AtlasTexture *next;
@@ -906,6 +935,7 @@ static TTF_GPUTextEngineData *CreateEngineData(SDL_GPUDevice *device, int atlas_
     if (!data) {
         return NULL;
     }
+    SDL_snprintf(data->font_property, sizeof(data->font_property), "SDL_ttf.gpu_text_engine.%p", (void *)data);
     data->device = device;
     data->atlas_texture_size = atlas_texture_size;
     data->winding = TTF_GPU_TEXTENGINE_WINDING_CLOCKWISE;

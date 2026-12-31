@@ -132,6 +132,8 @@ struct TTF_TextData
  *
  * This structure should be initialized using SDL_INIT_INTERFACE()
  *
+ * If your engine caches data for each font, such as glyph images, you can store it in the font properties using SDL_SetPointerPropertyWithCleanup(), with a property name that is unique to your engine instance. The cleanup callback will be called when the font is closed, so you can release the data then. If your engine is destroyed while fonts are still open, clear those properties first.
+ *
  * \since This struct is available since SDL_ttf 3.0.0.
  *
  * \sa SDL_INIT_INTERFACE
