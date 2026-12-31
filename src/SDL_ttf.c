@@ -351,6 +351,9 @@ struct TTF_Font {
     // Fallback fonts
     TTF_FontList *fallbacks;
     TTF_FontList *fallback_for;
+
+    // Set while this font is being processed for fallback fonts, to stop cycles
+    bool visiting_fallbacks;
 };
 
 typedef struct
@@ -2285,22 +2288,23 @@ static bool SDLCALL UpdateFontTextCallback(void *userdata, const SDL_HashTable *
     return true;
 }
 
-static void UpdateFontText(TTF_Font *font, TTF_Font *initial_font)
+static void UpdateFontText(TTF_Font *font)
 {
-    if (!initial_font) {
-        initial_font = font;
-    } else if (font == initial_font) {
+    if (font->visiting_fallbacks) {
         // font fallback loop
         return;
     }
+    font->visiting_fallbacks = true;
 
     if (font->text) {
         SDL_IterateHashTable(font->text, UpdateFontTextCallback, NULL);
     }
 
     for (TTF_FontList *list = font->fallback_for; list; list = list->next) {
-        UpdateFontText(list->font, initial_font);
+        UpdateFontText(list->font);
     }
+
+    font->visiting_fallbacks = false;
 }
 
 SDL_PropertiesID TTF_GetFontProperties(TTF_Font *font)
@@ -2355,7 +2359,7 @@ bool TTF_AddFallbackFont(TTF_Font *font, TTF_Font *fallback)
         fallback->fallback_for = fallback_for_entry;
     }
 
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
     return true;
 }
 
@@ -2394,7 +2398,7 @@ void TTF_RemoveFallbackFont(TTF_Font *font, TTF_Font *fallback)
     }
 
     Flush_Cache(font);
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
 }
 
 void TTF_ClearFallbackFonts(TTF_Font *font)
@@ -3142,14 +3146,13 @@ static FT_UInt get_char_index(TTF_Font *font, Uint32 ch)
     return idx;
 }
 
-static FT_UInt get_char_index_fallback(TTF_Font *font, Uint32 ch, TTF_Font *initial_font, TTF_Font **glyph_font)
+static FT_UInt get_char_index_fallback(TTF_Font *font, Uint32 ch, TTF_Font **glyph_font)
 {
-    if (!initial_font) {
-        initial_font = font;
-    } else if (font == initial_font) {
+    if (font->visiting_fallbacks) {
         // font fallback loop
         return 0;
     }
+    font->visiting_fallbacks = true;
 
     FT_UInt idx = get_char_index(font, ch);
     if (idx > 0) {
@@ -3158,12 +3161,14 @@ static FT_UInt get_char_index_fallback(TTF_Font *font, Uint32 ch, TTF_Font *init
         }
     } else {
         for (TTF_FontList *list = font->fallbacks; list; list = list->next) {
-            idx = get_char_index_fallback(list->font, ch, initial_font, glyph_font);
+            idx = get_char_index_fallback(list->font, ch, glyph_font);
             if (idx > 0) {
                 break;
             }
         }
     }
+
+    font->visiting_fallbacks = false;
     return idx;
 }
 
@@ -3176,7 +3181,7 @@ static bool Find_GlyphMetrics(TTF_Font *font, Uint32 ch, c_glyph **out_glyph, bo
     TTF_Font *glyph_font = font;
     FT_UInt idx;
     if (allow_fallback) {
-        idx = get_char_index_fallback(font, ch, NULL, &glyph_font);
+        idx = get_char_index_fallback(font, ch, &glyph_font);
     } else {
         idx = get_char_index(font, ch);
     }
@@ -3187,7 +3192,7 @@ bool TTF_FontHasGlyph(TTF_Font *font, Uint32 ch)
 {
     TTF_CHECK_FONT(font, false);
 
-    return (get_char_index_fallback(font, ch, NULL, NULL) > 0);
+    return (get_char_index_fallback(font, ch, NULL) > 0);
 }
 
 SDL_Surface *TTF_GetGlyphImage(TTF_Font *font, Uint32 ch, TTF_ImageType *image_type)
@@ -3201,7 +3206,7 @@ SDL_Surface *TTF_GetGlyphImage(TTF_Font *font, Uint32 ch, TTF_ImageType *image_t
     TTF_CHECK_FONT(font, NULL);
 
     TTF_Font *glyph_font = NULL;
-    idx = get_char_index_fallback(font, ch, NULL, &glyph_font);
+    idx = get_char_index_fallback(font, ch, &glyph_font);
     if (idx == 0) {
         SDL_SetError("Codepoint not in font");
         return NULL;
@@ -3520,9 +3525,9 @@ static bool ReplaceGlyphPositions(GlyphPositions *positions, int start, int leng
     return true;
 }
 
-static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions, TTF_Font *initial_font);
+static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions);
 
-static int FillFallbackSpan(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions, TTF_Font *initial_font, int start, int stop)
+static int FillFallbackSpan(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions, int start, int stop)
 {
     // Set the starting offset
     int min_offset = positions->pos[start].offset;
@@ -3550,7 +3555,7 @@ static int FillFallbackSpan(TTF_Font *font, const char *text, size_t length, TTF
     GlyphPositions span;
     SDL_zero(span);
     int span_length = (max_offset - min_offset);
-    CollectGlyphsWithFallbacks(font, text + min_offset, span_length, direction, script, &span, initial_font);
+    CollectGlyphsWithFallbacks(font, text + min_offset, span_length, direction, script, &span);
     if (span.len > 0) {
         ReplaceGlyphPositions(positions, start, (stop - start), &span);
         SDL_free(span.pos);
@@ -3558,11 +3563,9 @@ static int FillFallbackSpan(TTF_Font *font, const char *text, size_t length, TTF
     return span.len;
 }
 
-static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions, TTF_Font *initial_font)
+static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions)
 {
-    if (!initial_font) {
-        initial_font = font;
-    } else if (font == initial_font) {
+    if (font->visiting_fallbacks) {
         // font fallback loop
         return true;
     }
@@ -3570,6 +3573,8 @@ static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t 
     if (!CollectGlyphsFromFont(font, text, length, direction, script, positions)) {
         return false;
     }
+
+    font->visiting_fallbacks = true;
 
     // Create spans of missing characters and fill them in from fallback fonts
     bool complete = false;
@@ -3586,7 +3591,7 @@ static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t 
                 }
             } else if (start >= 0) {
                 // Fill in this span with the fallback font
-                int replaced = FillFallbackSpan(fallback->font, text, length, direction, script, positions, initial_font, start, i);
+                int replaced = FillFallbackSpan(fallback->font, text, length, direction, script, positions, start, i);
                 if (replaced > 0) {
                     i = start + replaced;
                 }
@@ -3595,17 +3600,18 @@ static bool CollectGlyphsWithFallbacks(TTF_Font *font, const char *text, size_t 
         }
         if (start >= 0) {
             // Fill in this span with the fallback font
-            FillFallbackSpan(fallback->font, text, length, direction, script, positions, initial_font, start, positions->len);
+            FillFallbackSpan(fallback->font, text, length, direction, script, positions, start, positions->len);
         }
         fallback = fallback->next;
     }
 
+    font->visiting_fallbacks = false;
     return true;
 }
 
 static bool CollectGlyphs(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, GlyphPositions *positions)
 {
-    if (!CollectGlyphsWithFallbacks(font, text, length, direction, script, positions, NULL)) {
+    if (!CollectGlyphsWithFallbacks(font, text, length, direction, script, positions)) {
         return false;
     }
 
@@ -5619,7 +5625,7 @@ bool TTF_SetFontSizeDPI(TTF_Font *font, float ptsize, int hdpi, int vdpi)
     font->vdpi = vdpi;
 
     Flush_Cache(font);
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
 
 #if TTF_USE_HARFBUZZ
     // Call when size or variations settings on underlying FT_Face change.
@@ -5686,7 +5692,7 @@ void TTF_SetFontStyle(TTF_Font *font, TTF_FontStyleFlags style)
     if ((font->style | TTF_STYLE_NO_GLYPH_CHANGE) != (prev_style | TTF_STYLE_NO_GLYPH_CHANGE)) {
         Flush_Cache(font);
     }
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
 }
 
 TTF_FontStyleFlags TTF_GetFontStyle(const TTF_Font *font)
@@ -5748,7 +5754,7 @@ bool TTF_SetFontOutline(TTF_Font *font, int outline)
 
     TTF_InitFontMetrics(font);
     Flush_Cache(font);
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
 
     return true;
 }
@@ -5789,7 +5795,7 @@ void TTF_SetFontHinting(TTF_Font *font, TTF_HintingFlags hinting)
 #endif
 
     Flush_Cache(font);
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
 }
 
 TTF_HintingFlags TTF_GetFontHinting(const TTF_Font *font)
@@ -5817,7 +5823,7 @@ bool TTF_SetFontSDF(TTF_Font *font, bool enabled)
     if (font->render_sdf != enabled) {
         font->render_sdf = enabled;
         Flush_Cache(font);
-        UpdateFontText(font, NULL);
+        UpdateFontText(font);
     }
     return true;
 #else
@@ -5857,7 +5863,7 @@ void TTF_SetFontWrapAlignment(TTF_Font *font, TTF_HorizontalAlignment align)
         // Ignore invalid values
         break;
     }
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
 }
 
 TTF_HorizontalAlignment TTF_GetFontWrapAlignment(const TTF_Font *font)
@@ -5897,7 +5903,7 @@ void TTF_SetFontLineSkip(TTF_Font *font, int lineskip)
     }
 
     font->lineskip = lineskip;
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
 }
 
 int TTF_GetFontLineSkip(const TTF_Font *font)
@@ -5921,7 +5927,7 @@ void TTF_SetFontKerning(TTF_Font *font, bool enabled)
 #else
     font->use_kerning   = enabled && FT_HAS_KERNING(font->face);
 #endif
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
 }
 
 bool TTF_GetFontKerning(const TTF_Font *font)
@@ -5981,7 +5987,7 @@ bool TTF_SetFontDirection(TTF_Font *font, TTF_Direction direction)
 #endif
 
     font->direction = direction;
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
     return true;
 }
 
@@ -6005,7 +6011,7 @@ bool TTF_SetFontCharSpacing(TTF_Font *font, int spacing)
 
     font->char_spacing = spacing;
     Flush_Cache(font);
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
     return true;
 }
 
@@ -6055,7 +6061,7 @@ bool TTF_SetFontScript(TTF_Font *font, Uint32 script)
 
 #if TTF_USE_HARFBUZZ
     font->script = script;
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
     return true;
 #else
     return SDL_Unsupported();
@@ -6120,7 +6126,7 @@ bool TTF_SetFontLanguage(TTF_Font *font, const char *language_bcp47)
     }
 
     font->hb_language = hb_language;
-    UpdateFontText(font, NULL);
+    UpdateFontText(font);
     return true;
 #else
     return SDL_Unsupported();
