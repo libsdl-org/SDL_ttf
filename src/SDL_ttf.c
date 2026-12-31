@@ -4203,26 +4203,25 @@ static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF
 
     rowHeight = SDL_max(height, font->lineskip);
 
-    if (wrap_width == 0) {
+    if (wrap_width > 0 && font->horizontal_align != TTF_HORIZONTAL_ALIGN_LEFT) {
+        // Centered and right aligned text is aligned within the wrap width
+        width = wrap_width;
+    } else {
         // Find the max of all line lengths
         if (numLines > 1) {
             width = 0;
             for (i = 0; i < numLines; i++) {
                 int w_tmp, h_tmp;
 
-                if (TTF_Size_Internal(font, strLines[i].text, strLines[i].length, font->direction, font->script, &w_tmp, &h_tmp, NULL, NULL, NO_MEASUREMENT, include_spread)) {
+                if (TTF_Size_Internal(font, strLines[i].text, strLines[i].length, direction, script, &w_tmp, &h_tmp, NULL, NULL, NO_MEASUREMENT, include_spread)) {
                     width = SDL_max(w_tmp, width);
                 }
             }
             // In case there are all newlines
             width = SDL_max(width, 1);
         }
-    } else {
-        if (numLines <= 1 && font->horizontal_align == TTF_HORIZONTAL_ALIGN_LEFT) {
-            // Don't go above wrap_width if you have only 1 line which hasn't been cut
-            width = SDL_min((int)wrap_width, width);
-        } else {
-            width = wrap_width;
+        if (wrap_width > 0) {
+            width = SDL_min(wrap_width, width);
         }
     }
     height = rowHeight + font->lineskip * (numLines - 1);
