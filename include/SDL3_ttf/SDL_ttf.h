@@ -635,6 +635,8 @@ extern SDL_DECLSPEC TTF_HintingFlags SDLCALL TTF_GetFontHinting(const TTF_Font *
  * This works with Blended APIs, and generates the raw signed distance values
  * in the alpha channel of the resulting texture.
  *
+ * SDF glyph images extend 8 pixels past the glyph bounds on each side, to hold the distance values outside the glyph. Text sizes don't include this padding but text surfaces do, so a surface rendered with SDF is 16 pixels wider and taller than the size reported by TTF_GetStringSize() and you should offset your rendering by 8 pixels in both directions. Text engines automatically handle this and render SDF text normally.
+ *
  * This updates any TTF_Text objects using this font, and clears
  * already-generated glyphs, if any, from the cache.
  *
@@ -1236,6 +1238,8 @@ extern SDL_DECLSPEC bool SDLCALL TTF_GetGlyphKerning(TTF_Font *font, Uint32 prev
  * This will report the width and height, in pixels, of the space that the
  * specified string will take to fully render.
  *
+ * If SDF rendering is enabled, the size doesn't include the SDF padding; see TTF_SetFontSDF() for details.
+ *
  * \param font the font to query.
  * \param text text to calculate, in UTF-8 encoding.
  * \param length the length of the text, in bytes, or 0 for null terminated
@@ -1257,6 +1261,8 @@ extern SDL_DECLSPEC bool SDLCALL TTF_GetStringSize(TTF_Font *font, const char *t
  *
  * This will report the width and height, in pixels, of the space that the
  * specified string will take to fully render.
+ *
+ * If SDF rendering is enabled, the size doesn't include the SDF padding; see TTF_SetFontSDF() for details.
  *
  * Text is wrapped to multiple lines on line endings and on word boundaries if
  * it extends beyond `wrap_width` in pixels.

@@ -1491,6 +1491,12 @@ static bool Render_Line_TextEngine(TTF_Font *font, TTF_Direction direction, int 
         int glyph_rows = glyph->sz_rows;
         TTF_DrawOperation *op;
 
+        if (glyph_font->render_sdf) {
+            // The SDF image extends past the glyph bounds by the spread on each side
+            glyph_width += 2 * DEFAULT_SDF_SPREAD;
+            glyph_rows += 2 * DEFAULT_SDF_SPREAD;
+        }
+
         // Position updated after glyph rendering
         x = xstart + FT_FLOOR(x) + glyph->sz_left;
         y = ystart + FT_FLOOR(y) - glyph->sz_top;
@@ -2620,12 +2626,6 @@ static bool Load_Glyph(TTF_Font *font, c_glyph *cached, int want, int translatio
             cached->sz_width += 1;
         }
 
-        // Adjust for SDF
-        if (font->render_sdf) {
-            cached->sz_width += 2 * DEFAULT_SDF_SPREAD;
-            cached->sz_rows  += 2 * DEFAULT_SDF_SPREAD;
-        }
-
         cached->stored |= CACHED_METRICS;
     }
 
@@ -3717,13 +3717,12 @@ static size_t GetStringLength(const char *text, size_t length)
     return SDL_strnlen(text, length);
 }
 
-static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, int *w, int *h, int *xstart, int *ystart, bool measure_width, int max_width, int *measured_width, size_t *measured_length, bool include_spread)
+static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, int *w, int *h, int *xstart, int *ystart, bool measure_width, int max_width, int *measured_width, size_t *measured_length)
 {
     int x = 0;
     int pos_x, pos_y;
     int minx, maxx;
     int miny, maxy;
-    int spread_adjustment;
 
     if (w) {
         *w = 0;
@@ -3746,12 +3745,6 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
         *measured_length = length;
     }
 
-    if (font->render_sdf && !include_spread) {
-        spread_adjustment = DEFAULT_SDF_SPREAD;
-    } else {
-        spread_adjustment = 0;
-    }
-
     GlyphPositions *positions = GetCachedGlyphPositions(font, text, length, direction, script);
     if (!positions) {
         return false;
@@ -3762,14 +3755,6 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
     miny = 0;
     maxy = font->height;
 
-    if (font->render_sdf) {
-        // The glyph top and left positions jitter around when doing SDF rendering,
-        // but the overall bounding box height is stable.
-        //
-        // This is almost certainly not the right fix, but it seems to work.
-        miny = INT_MAX;
-    }
-
     if (positions->len > 0) {
         if (positions->pos[0].offset == 0) {
             // Left to right layout
@@ -3778,13 +3763,13 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
                 c_glyph *glyph = pos->glyph;
 
                 // Compute provisional global bounding box
-                pos_x = FT_FLOOR(pos->x) + glyph->sz_left + spread_adjustment;
-                pos_y = FT_FLOOR(pos->y) - glyph->sz_top + spread_adjustment;
+                pos_x = FT_FLOOR(pos->x) + glyph->sz_left;
+                pos_y = FT_FLOOR(pos->y) - glyph->sz_top;
 
                 minx = SDL_min(minx, pos_x);
-                maxx = SDL_max(maxx, pos_x + glyph->sz_width - 2 * spread_adjustment);
+                maxx = SDL_max(maxx, pos_x + glyph->sz_width);
                 miny = SDL_min(miny, pos_y);
-                maxy = SDL_max(maxy, pos_y + glyph->sz_rows - 2 * spread_adjustment);
+                maxy = SDL_max(maxy, pos_y + glyph->sz_rows);
 
                 x += pos->x_advance;
 #if !TTF_USE_HARFBUZZ
@@ -3817,13 +3802,13 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
                 c_glyph *glyph = pos->glyph;
 
                 // Compute provisional global bounding box
-                pos_x = FT_FLOOR(pos->x) + glyph->sz_left + spread_adjustment;
-                pos_y = FT_FLOOR(pos->y) - glyph->sz_top + spread_adjustment;
+                pos_x = FT_FLOOR(pos->x) + glyph->sz_left;
+                pos_y = FT_FLOOR(pos->y) - glyph->sz_top;
 
                 minx = SDL_min(minx, pos_x);
-                maxx = SDL_max(maxx, pos_x + glyph->sz_width - 2 * spread_adjustment);
+                maxx = SDL_max(maxx, pos_x + glyph->sz_width);
                 miny = SDL_min(miny, pos_y);
-                maxy = SDL_max(maxy, pos_y + glyph->sz_rows - 2 * spread_adjustment);
+                maxy = SDL_max(maxy, pos_y + glyph->sz_rows);
 
                 // Measurement mode
                 if (measure_width) {
@@ -3862,9 +3847,6 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
     if (xstart) {
         *xstart = (minx < 0) ? -minx : 0;
         *xstart += font->outline;
-        if (font->render_sdf && include_spread) {
-            *xstart += DEFAULT_SDF_SPREAD;
-        }
     }
 
     // Initial y start: compensation for a negative y offset
@@ -3883,9 +3865,6 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
     if (h) {
         *h = (maxy - miny);
         *h += 2 * font->outline;
-        if (font->render_sdf && include_spread) {
-            *h += (2 * DEFAULT_SDF_SPREAD);
-        }
     }
     return true;
 }
@@ -3893,19 +3872,19 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
 bool TTF_GetStringSize(TTF_Font *font, const char *text, size_t length, int *w, int *h)
 {
     length = GetStringLength(text, length);
-    return TTF_Size_Internal(font, text, length, font->direction, font->script, w, h, NULL, NULL, NO_MEASUREMENT, true);
+    return TTF_Size_Internal(font, text, length, font->direction, font->script, w, h, NULL, NULL, NO_MEASUREMENT);
 }
 
 bool TTF_MeasureString(TTF_Font *font, const char *text, size_t length, int max_width, int *measured_width, size_t *measured_length)
 {
     length = GetStringLength(text, length);
-    return TTF_Size_Internal(font, text, length, font->direction, font->script, NULL, NULL, NULL, NULL, true, max_width, measured_width, measured_length, true);
+    return TTF_Size_Internal(font, text, length, font->direction, font->script, NULL, NULL, NULL, NULL, true, max_width, measured_width, measured_length);
 }
 
 static SDL_Surface* TTF_Render_Internal(TTF_Font *font, const char *text, size_t length, SDL_Color fg, SDL_Color bg, const render_mode_t render_mode)
 {
     Uint32 color;
-    int xstart, ystart, width, height;
+    int xstart, ystart, width, height, padding;
     SDL_Surface *textbuf = NULL;
 
     TTF_CHECK_INITIALIZED(NULL);
@@ -3930,23 +3909,28 @@ static SDL_Surface* TTF_Render_Internal(TTF_Font *font, const char *text, size_t
 #endif
 
     // Get the dimensions of the text surface
-    if (!TTF_Size_Internal(font, text, length, font->direction, font->script, &width, &height, &xstart, &ystart, NO_MEASUREMENT, true) || !width) {
+    if (!TTF_Size_Internal(font, text, length, font->direction, font->script, &width, &height, &xstart, &ystart, NO_MEASUREMENT) || !width) {
         SDL_SetError("Text has zero width");
         goto failure;
     }
+
+    // SDF images extend past the text bounds by the spread on each side
+    padding = font->render_sdf ? DEFAULT_SDF_SPREAD : 0;
+    xstart += padding;
+    ystart += padding;
 
     // Create surface for rendering
     if (fg.a == SDL_ALPHA_TRANSPARENT) {
         fg.a = SDL_ALPHA_OPAQUE;
     }
     if (render_mode == RENDER_SOLID) {
-        textbuf = Create_Surface_Solid(width, height, fg, &color);
+        textbuf = Create_Surface_Solid(width + 2 * padding, height + 2 * padding, fg, &color);
     } else if (render_mode == RENDER_SHADED) {
-        textbuf = Create_Surface_Shaded(width, height, fg, bg, &color);
+        textbuf = Create_Surface_Shaded(width + 2 * padding, height + 2 * padding, fg, bg, &color);
     } else if (render_mode == RENDER_BLENDED) {
-        textbuf = Create_Surface_Blended(width, height, fg, &color);
+        textbuf = Create_Surface_Blended(width + 2 * padding, height + 2 * padding, fg, &color);
     } else { // render_mode == RENDER_LCD
-        textbuf = Create_Surface_LCD(width, height, fg, bg, &color);
+        textbuf = Create_Surface_LCD(width + 2 * padding, height + 2 * padding, fg, bg, &color);
     }
 
     if (textbuf == NULL) {
@@ -3960,11 +3944,11 @@ static SDL_Surface* TTF_Render_Internal(TTF_Font *font, const char *text, size_t
 
     // Apply underline or strikethrough style, if needed
     if (TTF_HANDLE_STYLE_UNDERLINE(font)) {
-        Draw_Line(font->direction, textbuf, 0, ystart + font->underline_top_row, width, font->line_thickness, color, render_mode);
+        Draw_Line(font->direction, textbuf, padding, ystart + font->underline_top_row, width, font->line_thickness, color, render_mode);
     }
 
     if (TTF_HANDLE_STYLE_STRIKETHROUGH(font)) {
-        Draw_Line(font->direction, textbuf, 0, ystart + font->strikethrough_top_row, width, font->line_thickness, color, render_mode);
+        Draw_Line(font->direction, textbuf, padding, ystart + font->strikethrough_top_row, width, font->line_thickness, color, render_mode);
     }
 
     return textbuf;
@@ -4048,7 +4032,7 @@ static bool CharacterIsNewLine(Uint32 c)
     return false;
 }
 
-static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, int xoffset, int wrap_width, bool trim_whitespace, TTF_Line **lines, int *num_lines, int *w, int *h, bool include_spread)
+static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, int xoffset, int wrap_width, bool trim_whitespace, TTF_Line **lines, int *num_lines, int *w, int *h)
 {
     int width, height;
     int i, numLines = 0, rowHeight;
@@ -4072,7 +4056,7 @@ static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF
     length = GetStringLength(text, length);
 
     // Get the dimensions of the text surface
-    if (!TTF_Size_Internal(font, text, length, direction, script, &width, &height, NULL, NULL, NO_MEASUREMENT, include_spread) || !width) {
+    if (!TTF_Size_Internal(font, text, length, direction, script, &width, &height, NULL, NULL, NO_MEASUREMENT) || !width) {
         return SDL_SetError("Text has zero width");
     }
 
@@ -4127,7 +4111,7 @@ static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF
                 max_width = SDL_max(max_width - xoffset, 1);
             }
             size_t max_length = 0;
-            if (!TTF_Size_Internal(font, spot, left, direction, script, NULL, NULL, NULL, NULL, true, max_width, NULL, &max_length, include_spread)) {
+            if (!TTF_Size_Internal(font, spot, left, direction, script, NULL, NULL, NULL, NULL, true, max_width, NULL, &max_length)) {
                 SDL_SetError("Error measure text");
                 goto done;
             }
@@ -4213,7 +4197,7 @@ static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF
             for (i = 0; i < numLines; i++) {
                 int w_tmp, h_tmp;
 
-                if (TTF_Size_Internal(font, strLines[i].text, strLines[i].length, direction, script, &w_tmp, &h_tmp, NULL, NULL, NO_MEASUREMENT, include_spread)) {
+                if (TTF_Size_Internal(font, strLines[i].text, strLines[i].length, direction, script, &w_tmp, &h_tmp, NULL, NULL, NO_MEASUREMENT)) {
                     width = SDL_max(w_tmp, width);
                 }
             }
@@ -4252,18 +4236,18 @@ done:
 
 bool TTF_GetStringSizeWrapped(TTF_Font *font, const char *text, size_t length, int wrap_width, int *w, int *h)
 {
-    return GetWrappedLines(font, text, length, font->direction, font->script, 0, wrap_width, true, NULL, NULL, w, h, true);
+    return GetWrappedLines(font, text, length, font->direction, font->script, 0, wrap_width, true, NULL, NULL, w, h);
 }
 
 static SDL_Surface* TTF_Render_Wrapped_Internal(TTF_Font *font, const char *text, size_t length, SDL_Color fg, SDL_Color bg, int wrap_width, const render_mode_t render_mode)
 {
     Uint32 color;
-    int width, height;
+    int width, height, padding;
     SDL_Surface *textbuf = NULL;
     int i, numLines = 0;
     TTF_Line *strLines = NULL;
 
-    if (!GetWrappedLines(font, text, length, font->direction, font->script, 0, wrap_width, true, &strLines, &numLines, &width, &height, true)) {
+    if (!GetWrappedLines(font, text, length, font->direction, font->script, 0, wrap_width, true, &strLines, &numLines, &width, &height)) {
         return NULL;
     }
 
@@ -4272,18 +4256,21 @@ static SDL_Surface* TTF_Render_Wrapped_Internal(TTF_Font *font, const char *text
         goto failure;
     }
 
+    // SDF images extend past the text bounds by the spread on each side
+    padding = font->render_sdf ? DEFAULT_SDF_SPREAD : 0;
+
     // Create surface for rendering
     if (fg.a == SDL_ALPHA_TRANSPARENT) {
         fg.a = SDL_ALPHA_OPAQUE;
     }
     if (render_mode == RENDER_SOLID) {
-        textbuf = Create_Surface_Solid(width, height, fg, &color);
+        textbuf = Create_Surface_Solid(width + 2 * padding, height + 2 * padding, fg, &color);
     } else if (render_mode == RENDER_SHADED) {
-        textbuf = Create_Surface_Shaded(width, height, fg, bg, &color);
+        textbuf = Create_Surface_Shaded(width + 2 * padding, height + 2 * padding, fg, bg, &color);
     } else if (render_mode == RENDER_BLENDED) {
-        textbuf = Create_Surface_Blended(width, height, fg, &color);
+        textbuf = Create_Surface_Blended(width + 2 * padding, height + 2 * padding, fg, &color);
     } else { // render_mode == RENDER_LCD
-        textbuf = Create_Surface_LCD(width, height, fg, bg, &color);
+        textbuf = Create_Surface_LCD(width + 2 * padding, height + 2 * padding, fg, bg, &color);
     }
 
     if (textbuf == NULL) {
@@ -4295,12 +4282,13 @@ static SDL_Surface* TTF_Render_Wrapped_Internal(TTF_Font *font, const char *text
         int xstart, ystart, line_width, xoffset;
 
         // Initialize xstart, ystart and compute positions
-        if (!TTF_Size_Internal(font, strLines[i].text, strLines[i].length, font->direction, font->script, &line_width, NULL, &xstart, &ystart, NO_MEASUREMENT, true)) {
+        if (!TTF_Size_Internal(font, strLines[i].text, strLines[i].length, font->direction, font->script, &line_width, NULL, &xstart, &ystart, NO_MEASUREMENT)) {
             goto failure;
         }
 
         // Move to i-th line
         ystart += i * font->lineskip;
+        ystart += padding;
 
         // Control left/right/center align of each bit of text
         if (font->horizontal_align == TTF_HORIZONTAL_ALIGN_RIGHT) {
@@ -4311,6 +4299,7 @@ static SDL_Surface* TTF_Render_Wrapped_Internal(TTF_Font *font, const char *text
             xoffset = 0;
         }
         xoffset = SDL_max(0, xoffset);
+        xoffset += padding;
 
         // Render one text line to textbuf at (xstart, ystart)
         if (!Render_Line(render_mode, font->render_subpixel, font, textbuf, xstart + xoffset, ystart, fg)) {
@@ -4541,7 +4530,7 @@ static bool LayoutText(TTF_Text *text)
     TTF_Direction direction = TTF_GetTextDirection(text);
     Uint32 script = TTF_GetTextScript(text);
 
-    if (!GetWrappedLines(font, text->text, length, direction, script, text->internal->x, wrap_width, trim_whitespace, &strLines, &numLines, &width, &height, false)) {
+    if (!GetWrappedLines(font, text->text, length, direction, script, text->internal->x, wrap_width, trim_whitespace, &strLines, &numLines, &width, &height)) {
         return false;
     }
     // The draw operations are offset by the text position, so clip them against the offset height
@@ -4583,7 +4572,7 @@ static bool LayoutText(TTF_Text *text)
         }
 
         // Initialize xstart, ystart and compute positions
-        if (!TTF_Size_Internal(font, strLines[i].text, strLines[i].length, direction, script, &line_width, NULL, &xstart, &ystart, NO_MEASUREMENT, false)) {
+        if (!TTF_Size_Internal(font, strLines[i].text, strLines[i].length, direction, script, &line_width, NULL, &xstart, &ystart, NO_MEASUREMENT)) {
             goto done;
         }
 
