@@ -34,6 +34,10 @@
 #define STBRP__CDECL SDLCALL
 #include "stb_rect_pack.h"
 
+// Transparent space to the right of and below each glyph in the atlas, so sampling
+// at the glyph edges never picks up pixels from a neighboring glyph
+#define GLYPH_PADDING 1
+
 typedef struct AtlasGlyph AtlasGlyph;
 typedef struct AtlasTexture AtlasTexture;
 typedef struct TTF_GLAtlasDrawSequence AtlasDrawSequence;
@@ -49,7 +53,8 @@ struct AtlasGlyph
     int refcount;
     AtlasTexture *atlas;
     TTF_ImageType image_type;
-    SDL_Rect rect;
+    SDL_Rect slot;  // The area allocated in the atlas, including padding
+    SDL_Rect rect;  // The glyph image, at the top left of the slot
     float texcoords[8];
     AtlasGlyph *next;
 };
@@ -251,9 +256,9 @@ static void ReleaseGlyph(AtlasGlyph *glyph)
         if (glyph->atlas) {
             // Insert into free list sorted smallest first
             AtlasGlyph *entry, *prev = NULL;
-            int size = (glyph->rect.w * glyph->rect.h);
+            int size = (glyph->slot.w * glyph->slot.h);
             for (entry = glyph->atlas->free_glyphs; entry; entry = entry->next) {
-                if (size <= (entry->rect.w * entry->rect.h)) {
+                if (size <= (entry->slot.w * entry->slot.h)) {
                     break;
                 }
 
@@ -281,11 +286,14 @@ static AtlasGlyph *CreateGlyph(AtlasTexture *atlas, int atlas_texture_size, cons
 
     glyph->refcount = 1;
     glyph->atlas = atlas;
+    glyph->slot.x = area->x;
+    glyph->slot.y = area->y;
+    glyph->slot.w = area->w;
+    glyph->slot.h = area->h;
     glyph->rect.x = area->x;
     glyph->rect.y = area->y;
-    // Remove the one pixel extra padding between glyphs
-    glyph->rect.w = area->w - 1;
-    glyph->rect.h = area->h - 1;
+    glyph->rect.w = area->w - GLYPH_PADDING;
+    glyph->rect.h = area->h - GLYPH_PADDING;
 
     const float minu = (float)glyph->rect.x / atlas_texture_size;
     const float minv = (float)glyph->rect.y / atlas_texture_size;
@@ -309,7 +317,7 @@ static AtlasGlyph *FindUnusedGlyph(AtlasTexture *atlas, int width, int height)
 
     int size = (width * height);
     for (glyph = atlas->free_glyphs; glyph; glyph = glyph->next) {
-        if (width == glyph->rect.w && height == glyph->rect.h) {
+        if (width == glyph->slot.w && height == glyph->slot.h) {
             if (prev) {
                 prev->next = glyph->next;
             } else {
@@ -319,7 +327,7 @@ static AtlasGlyph *FindUnusedGlyph(AtlasTexture *atlas, int width, int height)
             return glyph;
         }
 
-        if (size < (glyph->rect.w * glyph->rect.h)) {
+        if (size < (glyph->slot.w * glyph->slot.h)) {
             // We didn't find any entries our size, everything else is larger than we want
             break;
         }
@@ -400,6 +408,7 @@ static bool UpdateGLTexture(TTF_GLTextEngineData *enginedata, unsigned int textu
 static bool UpdateGlyph(TTF_GLTextEngineData *enginedata, AtlasGlyph *glyph, SDL_Surface *surface, TTF_ImageType image_type)
 {
     SDL_assert(glyph->rect.w > 0 && glyph->rect.h > 0);
+    SDL_assert(surface->w == glyph->rect.w && surface->h == glyph->rect.h);
 
     UpdateGLTexture(enginedata, glyph->atlas->texture, &glyph->rect, surface->pixels, surface->pitch);
     glyph->image_type = image_type;
@@ -543,7 +552,7 @@ static bool CreateMissingGlyphs(TTF_GLTextEngineData *enginedata, TTF_GLTextEngi
             if (!surface) {
                 goto done;
             }
-            if (surface->w > atlas_texture_size || surface->h > atlas_texture_size) {
+            if (surface->w + GLYPH_PADDING > atlas_texture_size || surface->h + GLYPH_PADDING > atlas_texture_size) {
                 SDL_SetError("Glyph surface %dx%d larger than atlas texture %dx%d",
                              surface->w, surface->h,
                              atlas_texture_size, atlas_texture_size);
@@ -554,9 +563,8 @@ static bool CreateMissingGlyphs(TTF_GLTextEngineData *enginedata, TTF_GLTextEngi
             surfaces[i].image_type = image_type;
 
             missing[missing_index].id = i;
-            // Add one pixel extra padding between glyphs
-            missing[missing_index].w = surface->w + 1;
-            missing[missing_index].h = surface->h + 1;
+            missing[missing_index].w = surface->w + GLYPH_PADDING;
+            missing[missing_index].h = surface->h + GLYPH_PADDING;
             ++missing_index;
         }
     }
