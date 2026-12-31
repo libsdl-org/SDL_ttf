@@ -210,7 +210,8 @@ static AtlasTexture *CreateAtlas(SDL_GPUDevice *device, int atlas_texture_size)
     SDL_GPUColorTargetInfo target_info;
     SDL_zero(target_info);
     target_info.texture = atlas->texture;
-    target_info.clear_color = (SDL_FColor) { 0, 0, 0, 0 };
+    // Glyph images are white with alpha coverage, so clear with transparent white to avoid dark edges with linear filtering
+    target_info.clear_color = (SDL_FColor) { 1.0f, 1.0f, 1.0f, 0.0f };
     target_info.load_op = SDL_GPU_LOADOP_CLEAR;
 
     SDL_GPUCommandBuffer *cbuf = SDL_AcquireGPUCommandBuffer(device);

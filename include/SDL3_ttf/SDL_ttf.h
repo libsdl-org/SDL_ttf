@@ -1847,6 +1847,8 @@ extern SDL_DECLSPEC void SDLCALL TTF_DestroySurfaceTextEngine(TTF_TextEngine *en
 /**
  * Create a text engine for drawing text on an SDL renderer.
  *
+ * The glyph textures use the renderer's default texture scale mode, which is linear filtering unless it has been changed with SDL_SetDefaultTextureScaleMode() before creating the text engine.
+ *
  * \param renderer the renderer to use for creating textures and drawing text.
  * \returns a TTF_TextEngine object or NULL on failure; call SDL_GetError()
  *          for more information.
@@ -1897,6 +1899,8 @@ extern SDL_DECLSPEC TTF_TextEngine * SDLCALL TTF_CreateRendererTextEngineWithPro
  * `text` must have been created using a TTF_TextEngine from
  * TTF_CreateRendererTextEngine(), and will draw using the renderer passed to
  * that function.
+ *
+ * Each glyph is positioned on an output pixel boundary, taking into account the render scale, viewport, and logical presentation, so text stays sharp at any position.
  *
  * \param text the text to draw.
  * \param x the x coordinate in pixels, positive from the left edge towards
@@ -2014,7 +2018,7 @@ typedef struct TTF_GPUAtlasDrawSequence
  * different coordinate system you will need to transform the vertices
  * yourself.
  *
- * If the text looks blocky use linear filtering.
+ * If the text looks blocky use linear filtering. For sharp text, position the glyphs on whole pixels in your output.
  *
  * \param text the text to draw.
  * \returns a NULL terminated linked list of TTF_GPUAtlasDrawSequence objects
@@ -2199,7 +2203,7 @@ typedef struct TTF_GLAtlasDrawSequence
  * different coordinate system you will need to transform the vertices
  * yourself.
  *
- * If the text looks blocky use linear filtering.
+ * If the text looks blocky use linear filtering. For sharp text, position the glyphs on whole pixels in your output.
  *
  * \param text the text to draw.
  * \returns a NULL terminated linked list of TTF_GLAtlasDrawSequence objects

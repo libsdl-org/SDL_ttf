@@ -223,15 +223,18 @@ static AtlasTexture *CreateAtlas(TTF_GLTextEngineData *enginedata, int atlas_tex
         return NULL;
     }
 
-    void *zeroed = SDL_calloc(1, buffer_size);
-    if (!zeroed) {
+    // Glyph images are white with alpha coverage, so clear with transparent white to avoid dark edges with linear filtering
+    Uint8 *cleared = (Uint8 *)SDL_malloc(buffer_size);
+    if (!cleared) {
         DestroyAtlas(enginedata, atlas);
         return NULL;
     }
+    const Uint32 transparent = SDL_Swap32LE(0x00FFFFFF);
+    SDL_memset4(cleared, transparent, buffer_size / 4);
     enginedata->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
                              atlas_texture_size, atlas_texture_size, 0,
-                             GL_RGBA, GL_UNSIGNED_BYTE, zeroed);
-    SDL_free(zeroed);
+                             GL_RGBA, GL_UNSIGNED_BYTE, cleared);
+    SDL_free(cleared);
 
     int num_nodes = atlas_texture_size / 4;
     atlas->packing_nodes = (stbrp_node *)SDL_calloc(num_nodes, sizeof(*atlas->packing_nodes));

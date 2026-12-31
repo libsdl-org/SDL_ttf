@@ -206,16 +206,15 @@ static AtlasTexture *CreateAtlas(SDL_Renderer *renderer, int atlas_texture_size)
         DestroyAtlas(atlas);
         return NULL;
     }
-    SDL_SetTextureScaleMode(atlas->texture, SDL_SCALEMODE_NEAREST);
 
-    // Clear the atlas so the padding between glyphs is transparent
+    // Glyph images are white with alpha coverage, so clear with transparent white to avoid dark edges with linear filtering
     void *pixels;
     int pitch;
     if (!SDL_LockTexture(atlas->texture, NULL, &pixels, &pitch)) {
         DestroyAtlas(atlas);
         return NULL;
     }
-    SDL_memset(pixels, 0, (size_t)pitch * atlas_texture_size);
+    SDL_memset4((Uint8 *)pixels, 0x00FFFFFF, (size_t)atlas_texture_size * pitch / 4);
     SDL_UnlockTexture(atlas->texture);
 
     int num_nodes = atlas_texture_size / 4;
@@ -920,6 +919,43 @@ TTF_TextEngine *TTF_CreateRendererTextEngineWithProperties(SDL_PropertiesID prop
     return engine;
 }
 
+// Get the transform from render coordinates to output pixels, matching SDL's view transform
+static void GetRenderPixelTransform(SDL_Renderer *renderer, float *scale_x, float *scale_y, float *offset_x, float *offset_y)
+{
+    float sx = 1.0f, sy = 1.0f, ox = 0.0f, oy = 0.0f;
+    int logical_w = 0, logical_h = 0;
+    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
+    SDL_FRect logical_rect;
+    SDL_Rect viewport;
+
+    SDL_GetRenderScale(renderer, &sx, &sy);
+    if (SDL_GetRenderLogicalPresentation(renderer, &logical_w, &logical_h, &mode) &&
+        mode != SDL_LOGICAL_PRESENTATION_DISABLED && logical_w > 0 && logical_h > 0 &&
+        SDL_GetRenderLogicalPresentationRect(renderer, &logical_rect)) {
+        sx *= logical_rect.w / logical_w;
+        sy *= logical_rect.h / logical_h;
+        ox = logical_rect.x;
+        oy = logical_rect.y;
+    }
+    if (SDL_GetRenderViewport(renderer, &viewport)) {
+        ox = SDL_floorf(viewport.x * sx + ox);
+        oy = SDL_floorf(viewport.y * sy + oy);
+    }
+    *scale_x = sx;
+    *scale_y = sy;
+    *offset_x = ox;
+    *offset_y = oy;
+}
+
+// Move a coordinate to the nearest output pixel boundary
+static float SnapToPixel(float value, float scale, float offset)
+{
+    if (scale <= 0.0f) {
+        return value;
+    }
+    return (SDL_roundf(offset + value * scale) - offset) / scale;
+}
+
 bool TTF_DrawRendererText(TTF_Text *text, float x, float y)
 {
     if (!text || !text->internal || text->internal->engine->CreateText != CreateText) {
@@ -938,15 +974,33 @@ bool TTF_DrawRendererText(TTF_Text *text, float x, float y)
     }
 
     SDL_Renderer *renderer = ((TTF_RendererTextEngineData *)text->internal->engine->userdata)->renderer;
+
+    // Place each glyph on an output pixel boundary so it stays sharp with linear filtering, even with render scaling or logical presentation
+    float scale_x, scale_y, offset_x, offset_y;
+    GetRenderPixelTransform(renderer, &scale_x, &scale_y, &offset_x, &offset_y);
+
+    // With integer scaling the glyph offsets are whole pixels, so only the origin needs to be snapped
+    bool snap_glyphs = false;
+    if (scale_x != SDL_floorf(scale_x) || scale_y != SDL_floorf(scale_y)) {
+        snap_glyphs = true;
+    } else {
+        x = SnapToPixel(x, scale_x, offset_x);
+        y = SnapToPixel(y, scale_y, offset_y);
+    }
+
     AtlasDrawSequence *sequence = data->draw_sequence;
     while (sequence) {
         float *position = sequence->positions;
         for (int i = 0; i < sequence->num_rects; ++i) {
             const SDL_Rect *dst = &sequence->rects[i];
             float minx = x + dst->x;
-            float maxx = x + dst->x + dst->w;
             float miny = y + dst->y;
-            float maxy = y + dst->y + dst->h;
+            if (snap_glyphs) {
+                minx = SnapToPixel(minx, scale_x, offset_x);
+                miny = SnapToPixel(miny, scale_y, offset_y);
+            }
+            float maxx = minx + dst->w;
+            float maxy = miny + dst->h;
 
             *position++ = minx;
             *position++ = miny;
