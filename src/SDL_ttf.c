@@ -2302,6 +2302,25 @@ static bool SDLCALL UpdateFontTextCallback(void *userdata, const SDL_HashTable *
     return true;
 }
 
+static void Flush_Positions(TTF_Font *font)
+{
+    for (unsigned int i = 0; i < SDL_arraysize(font->cached_positions); ++i) {
+        CachedGlyphPositions *cached = &font->cached_positions[i];
+        if (cached->text) {
+            SDL_free(cached->text);
+            cached->text = NULL;
+            cached->length = 0;
+        }
+        if (cached->positions.pos) {
+            SDL_free(cached->positions.pos);
+            cached->positions.pos = NULL;
+            cached->positions.len = 0;
+            cached->positions.maxlen = 0;
+        }
+    }
+    font->positions = NULL;
+}
+
 static void UpdateFontText(TTF_Font *font)
 {
     if (font->visiting_fallbacks) {
@@ -2309,6 +2328,9 @@ static void UpdateFontText(TTF_Font *font)
         return;
     }
     font->visiting_fallbacks = true;
+
+    // The layout of this font or one of its fallbacks changed
+    Flush_Positions(font);
 
     if (font->text) {
         SDL_IterateHashTable(font->text, UpdateFontTextCallback, NULL);
@@ -2525,21 +2547,7 @@ static void Flush_Cache(TTF_Font *font)
 {
     SDL_IterateHashTable(font->glyphs, FlushCacheCallback, NULL);
 
-    for (unsigned int i = 0; i < SDL_arraysize(font->cached_positions); ++i) {
-        CachedGlyphPositions *cached = &font->cached_positions[i];
-        if (cached->text) {
-            SDL_free(cached->text);
-            cached->text = NULL;
-            cached->length = 0;
-        }
-        if (cached->positions.pos) {
-            SDL_free(cached->positions.pos);
-            cached->positions.pos = NULL;
-            cached->positions.len = 0;
-            cached->positions.maxlen = 0;
-        }
-    }
-    font->positions = NULL;
+    Flush_Positions(font);
 
     font->generation = TTF_GetNextFontGeneration();
 }
