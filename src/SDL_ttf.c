@@ -3543,16 +3543,16 @@ static int FillFallbackSpan(TTF_Font *font, const char *text, size_t length, TTF
             max_offset = positions->pos[i].offset;
         }
     }
-    if (stop < positions->len && positions->pos[stop].offset > max_offset) {
-        max_offset = positions->pos[stop].offset;
-    } else {
-        const char *last_text = text + max_offset;
-        SDL_StepUTF8(&last_text, NULL);
-        max_offset = (int)(uintptr_t)(last_text - text);
+
+    // The span ends where the next cluster starts, so it includes every codepoint of its last cluster
+    int end_offset = (int)length;
+    for (int i = 0; i < positions->len; ++i) {
+        const int offset = positions->pos[i].offset;
+        if (offset > max_offset && offset < end_offset) {
+            end_offset = offset;
+        }
     }
-    if (max_offset > (int)length) {
-        max_offset = (int)length;
-    }
+    max_offset = end_offset;
 
     GlyphPositions span;
     SDL_zero(span);
