@@ -4515,7 +4515,8 @@ static bool LayoutText(TTF_Text *text)
     if (!GetWrappedLines(font, text->text, length, direction, script, text->internal->x, wrap_width, trim_whitespace, &strLines, &numLines, &width, &height, false)) {
         return false;
     }
-    height += text->internal->y;
+    // The draw operations are offset by the text position, so clip them against the offset height
+    int clip_height = height + text->internal->y;
 
     if (TTF_HANDLE_STYLE_UNDERLINE(font)) {
         ++extra_ops;
@@ -4597,7 +4598,7 @@ static bool LayoutText(TTF_Text *text)
         cluster_offset = (int)(uintptr_t)(strLines[i].text - text->text);
 
         // Create the text drawing operations
-        if (!Render_Line_TextEngine(font, direction, xstart + xoffset, ystart, width, height, ops, &num_ops, clusters, &num_clusters, cluster_offset, i)) {
+        if (!Render_Line_TextEngine(font, direction, xstart + xoffset, ystart, width, clip_height, ops, &num_ops, clusters, &num_clusters, cluster_offset, i)) {
             goto done;
         }
         cluster = &clusters[num_clusters++];
@@ -4607,11 +4608,11 @@ static bool LayoutText(TTF_Text *text)
 
         // Apply underline or strikethrough style, if needed
         if (TTF_HANDLE_STYLE_UNDERLINE(font)) {
-            Draw_Line_TextEngine(direction, width, height, xoffset, ystart + font->underline_top_row, line_width, font->line_thickness, ops, &num_ops);
+            Draw_Line_TextEngine(direction, width, clip_height, xoffset, ystart + font->underline_top_row, line_width, font->line_thickness, ops, &num_ops);
         }
 
         if (TTF_HANDLE_STYLE_STRIKETHROUGH(font)) {
-            Draw_Line_TextEngine(direction, width, height, xoffset, ystart + font->strikethrough_top_row, line_width, font->line_thickness, ops, &num_ops);
+            Draw_Line_TextEngine(direction, width, clip_height, xoffset, ystart + font->strikethrough_top_row, line_width, font->line_thickness, ops, &num_ops);
         }
     }
     cluster = &clusters[num_clusters++];
