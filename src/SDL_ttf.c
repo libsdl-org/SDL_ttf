@@ -3898,15 +3898,11 @@ static SDL_Surface* TTF_Render_Internal(TTF_Font *font, const char *text, size_t
         goto failure;
     }
 
-#if TTF_USE_SDF
-    // Invalid cache if we were using SDF
-    if (render_mode != RENDER_BLENDED) {
-        if (font->render_sdf) {
-            font->render_sdf = false;
-            Flush_Cache(font);
-        }
+    if (render_mode != RENDER_BLENDED && font->render_sdf) {
+        // SDF is only supported with blended rendering
+        SDL_SetError("Non-blended rendering is not available for SDF font");
+        goto failure;
     }
-#endif
 
     // Get the dimensions of the text surface
     if (!TTF_Size_Internal(font, text, length, font->direction, font->script, &width, &height, &xstart, &ystart, NO_MEASUREMENT) || !width) {
@@ -4253,6 +4249,12 @@ static SDL_Surface* TTF_Render_Wrapped_Internal(TTF_Font *font, const char *text
 
     if (render_mode == RENDER_LCD && !FT_IS_SCALABLE(font->face)) {
         SDL_SetError("LCD rendering is not available for non-scalable font");
+        goto failure;
+    }
+
+    if (render_mode != RENDER_BLENDED && font->render_sdf) {
+        // SDF is only supported with blended rendering
+        SDL_SetError("Non-blended rendering is not available for SDF font");
         goto failure;
     }
 
