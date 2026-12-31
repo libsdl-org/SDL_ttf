@@ -3670,6 +3670,17 @@ static GlyphPositions *GetCachedGlyphPositions(TTF_Font *font, const char *text,
     return font->positions;
 }
 
+static size_t GetStringLength(const char *text, size_t length)
+{
+    if (!text) {
+        return 0;
+    }
+    if (length == 0) {
+        return SDL_strlen(text);
+    }
+    return SDL_strnlen(text, length);
+}
+
 static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, int *w, int *h, int *xstart, int *ystart, bool measure_width, int max_width, int *measured_width, size_t *measured_length, bool include_spread)
 {
     int x = 0;
@@ -3845,17 +3856,13 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
 
 bool TTF_GetStringSize(TTF_Font *font, const char *text, size_t length, int *w, int *h)
 {
-    if (!length && text) {
-        length = SDL_strlen(text);
-    }
+    length = GetStringLength(text, length);
     return TTF_Size_Internal(font, text, length, font->direction, font->script, w, h, NULL, NULL, NO_MEASUREMENT, true);
 }
 
 bool TTF_MeasureString(TTF_Font *font, const char *text, size_t length, int max_width, int *measured_width, size_t *measured_length)
 {
-    if (!length && text) {
-        length = SDL_strlen(text);
-    }
+    length = GetStringLength(text, length);
     return TTF_Size_Internal(font, text, length, font->direction, font->script, NULL, NULL, NULL, NULL, true, max_width, measured_width, measured_length, true);
 }
 
@@ -3869,9 +3876,7 @@ static SDL_Surface* TTF_Render_Internal(TTF_Font *font, const char *text, size_t
     TTF_CHECK_POINTER("font", font, NULL);
     TTF_CHECK_POINTER("text", text, NULL);
 
-    if (!length) {
-        length = SDL_strlen(text);
-    }
+    length = GetStringLength(text, length);
 
     if (render_mode == RENDER_LCD && !FT_IS_SCALABLE(font->face)) {
         SDL_SetError("LCD rendering is not available for non-scalable font");
@@ -4028,9 +4033,7 @@ static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF
         return SDL_InvalidParamError("wrap_width");
     }
 
-    if (!length) {
-        length = SDL_strlen(text);
-    }
+    length = GetStringLength(text, length);
 
     // Get the dimensions of the text surface
     if (!TTF_Size_Internal(font, text, length, direction, script, &width, &height, NULL, NULL, NO_MEASUREMENT, include_spread) || !width) {
@@ -4365,9 +4368,7 @@ TTF_Text *TTF_CreateText(TTF_TextEngine *engine, TTF_Font *font, const char *tex
     result->internal->needs_layout_update = true;
     result->internal->engine = engine;
     if (text && *text) {
-        if (length == 0) {
-            length = SDL_strlen(text);
-        }
+        length = GetStringLength(text, length);
 
         result->text = (char *)SDL_malloc(length + 1);
         if (!result->text) {
@@ -4962,9 +4963,7 @@ bool TTF_SetTextString(TTF_Text *text, const char *string, size_t length)
         SDL_free(text->text);
         text->text = NULL;
     } else {
-        if (!length) {
-            length = SDL_strlen(string);
-        }
+        length = GetStringLength(string, length);
 
         if (text->text && length == SDL_strlen(text->text) && SDL_memcmp(string, text->text, length) == 0) {
             return true;
@@ -4993,9 +4992,7 @@ bool TTF_InsertTextString(TTF_Text *text, int offset, const char *string, size_t
         return true;
     }
 
-    if (!length) {
-        length = SDL_strlen(string);
-    }
+    length = GetStringLength(string, length);
 
     if (!text->text) {
         return TTF_SetTextString(text, string, length);
