@@ -5941,6 +5941,55 @@ int TTF_GetFontDescent(const TTF_Font *font)
     return font->descent;
 }
 
+bool TTF_GetFontBounds(const TTF_Font *font, int *minx, int *maxx, int *miny, int *maxy)
+{
+    TTF_CHECK_FONT(font, false);
+
+    FT_Face face = font->face;
+    int x0, x1, y0, y1;
+    if (FT_IS_SCALABLE(face)) {
+        FT_Fixed xscale = face->size->metrics.x_scale;
+        FT_Fixed yscale = face->size->metrics.y_scale;
+        x0 = FT_FLOOR(FT_MulFix(face->bbox.xMin, xscale));
+        x1 = FT_CEIL(FT_MulFix(face->bbox.xMax, xscale));
+        y0 = FT_FLOOR(FT_MulFix(face->bbox.yMin, yscale));
+        y1 = FT_CEIL(FT_MulFix(face->bbox.yMax, yscale));
+    } else {
+        // Bitmap fonts don't have a bounding box, so estimate it from the size metrics
+        x0 = 0;
+        x1 = FT_CEIL(face->size->metrics.max_advance);
+        y0 = FT_FLOOR(face->size->metrics.descender);
+        y1 = FT_CEIL(face->size->metrics.ascender);
+    }
+
+    // Adjust for the style, the same way as the glyph metrics
+    if (TTF_HANDLE_STYLE_BOLD(font)) {
+        x1 += font->glyph_overhang;
+    }
+    if (TTF_HANDLE_STYLE_ITALIC(font) && FT_IS_SCALABLE(face)) {
+        x1 += (GLYPH_ITALICS * font->height) >> 16;
+    }
+    if (font->render_subpixel) {
+        x1 += 1;
+    }
+    x1 += 2 * font->outline;
+    y1 += 2 * font->outline;
+
+    if (minx) {
+        *minx = x0;
+    }
+    if (maxx) {
+        *maxx = x1;
+    }
+    if (miny) {
+        *miny = y0;
+    }
+    if (maxy) {
+        *maxy = y1;
+    }
+    return true;
+}
+
 void TTF_SetFontLineSkip(TTF_Font *font, int lineskip)
 {
     TTF_CHECK_FONT(font,);

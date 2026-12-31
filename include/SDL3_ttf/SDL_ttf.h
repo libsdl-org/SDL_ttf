@@ -786,6 +786,32 @@ extern SDL_DECLSPEC int SDLCALL TTF_GetFontAscent(const TTF_Font *font);
 extern SDL_DECLSPEC int SDLCALL TTF_GetFontDescent(const TTF_Font *font);
 
 /**
+ * Query the bounds that contain any glyph in a font.
+ *
+ * The bounds are relative to the glyph origin on the baseline, with y increasing upwards, like TTF_GetGlyphMetrics(). This is useful for reserving space before you know what text will be drawn. The bounds cover every glyph in the font, including tall accented capitals and symbols, so they usually extend well past the ascent and descent.
+ *
+ * The bounds include the font style and outline, but not fallback fonts.
+ *
+ * \param font the font to query.
+ * \param minx a pointer filled in with the minimum x coordinate, may be NULL.
+ * \param maxx a pointer filled in with the maximum x coordinate, may be NULL.
+ * \param miny a pointer filled in with the minimum y coordinate, may be NULL.
+ * \param maxy a pointer filled in with the maximum y coordinate, may be NULL.
+ * \returns true on success or false on failure; call SDL_GetError() for more
+ *          information.
+ *
+ * \threadsafety It is safe to call this function from any thread.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetFontAscent
+ * \sa TTF_GetFontDescent
+ * \sa TTF_GetGlyphMetrics
+ * \sa TTF_GetStringSize
+ */
+extern SDL_DECLSPEC bool SDLCALL TTF_GetFontBounds(const TTF_Font *font, int *minx, int *maxx, int *miny, int *maxy);
+
+/**
  * Set the spacing between lines of text for a font.
  *
  * This updates any TTF_Text objects using this font.
