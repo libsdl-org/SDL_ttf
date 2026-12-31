@@ -44,10 +44,11 @@
 #define WIDTH   640
 #define HEIGHT  480
 #define MAX_FALLBACKS 4
+#define MAX_AXES 8
 
 
 #define TTF_SHOWFONT_USAGE \
-"Usage: %s [--textengine surface|renderer] [--solid] [--shaded] [--blended] [-b] [-i] [-u] [-s] [--outline size] [--hintlight|--hintmono|--hintnone] [--nokerning] [--wrap] [--align left|center|right] [--fgcol r,g,b,a] [--bgcol r,g,b,a] [--disable-editbox] [--fallback <font>.ttf>] <font>.ttf [ptsize] [text]\n"
+"Usage: %s [--textengine surface|renderer] [--solid] [--shaded] [--blended] [-b] [-i] [-u] [-s] [--outline size] [--hintlight|--hintmono|--hintnone] [--nokerning] [--print-axes] [--axis tag=value] [--wrap] [--align left|center|right] [--fgcol r,g,b,a] [--bgcol r,g,b,a] [--disable-editbox] [--fallback <font>.ttf>] <font>.ttf [ptsize] [text]\n"
 
 typedef enum
 {
@@ -309,6 +310,9 @@ int main(int argc, char *argv[])
     int num_fallbacks = 0;
     const char *fallback_font_files[MAX_FALLBACKS];
     TTF_Font *fallback_fonts[MAX_FALLBACKS];
+    bool print_axes = false;
+    int num_axes = 0;
+    const char *axis_settings[MAX_AXES];
     int result = 0;
 
     SDL_zero(scene);
@@ -378,6 +382,22 @@ int main(int argc, char *argv[])
         } else
         if (SDL_strcmp(argv[i], "--nokerning") == 0) {
             kerning = 0;
+        } else
+        if (SDL_strcmp(argv[i], "--print-axes") == 0) {
+            print_axes = true;
+        } else
+        if (SDL_strcmp(argv[i], "--axis") == 0 && argv[i+1]) {
+            ++i;
+            if (!SDL_strchr(argv[i], '=')) {
+                SDL_Log(TTF_SHOWFONT_USAGE, argv0);
+                return(1);
+            }
+            if (num_axes < MAX_AXES) {
+                axis_settings[num_axes++] = argv[i];
+            } else {
+                SDL_Log("Too many axis settings (maximum = %d)", MAX_AXES);
+                return(1);
+            }
         } else
         if (SDL_strcmp(argv[i], "--wrap") == 0) {
             wrap = true;
@@ -467,6 +487,48 @@ int main(int argc, char *argv[])
     TTF_SetFontHinting(font, hinting);
     TTF_SetFontWrapAlignment(font, align);
     scene.font = font;
+
+    for (i = 0; i < num_axes; ++i) {
+        // The setting is "tag=value", e.g. "wght=700"
+        char tag[5];
+        const char *axis = axis_settings[i];
+        const char *value = SDL_strchr(axis_settings[i], '=') + 1;
+        size_t axis_len = (value - axis - 1);
+        if (axis_len == 0 || axis_len >= sizeof(tag)) {
+            SDL_Log("Invalid axis: %s", axis_settings[i]);
+            continue;
+        }
+        SDL_strlcpy(tag, axis, axis_len + 1);
+        if (!TTF_SetFontAxisValue(font, TTF_StringToTag(tag), (float)SDL_atof(value))) {
+            SDL_Log("Couldn't set axis %s: %s", axis_settings[i], SDL_GetError());
+            result = 2;
+            goto done;
+        }
+    }
+
+    if (print_axes) {
+        int count = 0;
+        TTF_FontAxis *axes = TTF_GetFontAxes(font, &count);
+        if (!axes) {
+            SDL_Log("Couldn't get font axes: %s", SDL_GetError());
+            result = 2;
+            goto done;
+        }
+        if (count == 0) {
+            SDL_Log("%s isn't a variable font", argv[0]);
+        }
+        for (i = 0; i < count; ++i) {
+            char tag[5];
+            float current = 0.0f;
+            TTF_TagToString(axes[i].tag, tag, sizeof(tag));
+            TTF_GetFontAxisValue(font, axes[i].tag, &current);
+            SDL_Log("%s (%s): %g to %g, default %g, current %g%s", tag, axes[i].name ? axes[i].name : "unnamed",
+                    axes[i].min_value, axes[i].max_value, axes[i].default_value, current, axes[i].hidden ? ", hidden" : "");
+        }
+        SDL_free(axes);
+        result = 0;
+        goto done;
+    }
 
     for (i = 0; i < num_fallbacks; ++i) {
         fallback_fonts[i] = TTF_OpenFont(fallback_font_files[i], ptsize);

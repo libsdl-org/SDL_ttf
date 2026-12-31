@@ -438,6 +438,87 @@ extern SDL_DECLSPEC float SDLCALL TTF_GetFontSize(TTF_Font *font);
 extern SDL_DECLSPEC bool SDLCALL TTF_GetFontDPI(TTF_Font *font, int *hdpi, int *vdpi);
 
 /**
+ * A variation axis in a variable font.
+ *
+ * \since This struct is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetFontAxes
+ */
+typedef struct TTF_FontAxis
+{
+    Uint32 tag;             /**< The OpenType tag of the axis, e.g. TTF_StringToTag("wght") */
+    const char *name;       /**< The name of the axis, e.g. "Weight", or NULL if the font doesn't name it */
+    float min_value;        /**< The minimum value of the axis */
+    float max_value;        /**< The maximum value of the axis */
+    float default_value;    /**< The value of the axis in the default instance of the font */
+    bool hidden;            /**< true if the font recommends not showing this axis in user interfaces */
+} TTF_FontAxis;
+
+/**
+ * Get the variation axes of a variable font.
+ *
+ * Variable fonts may have one or more axes, such as weight ("wght") or width ("wdth"), that can be set with TTF_SetFontAxisValue() to choose a variation of the font.
+ *
+ * Fixed fonts will return an empty list of axes.
+ *
+ * \param font the font to query.
+ * \param count a pointer filled in with the number of axes returned, may be NULL.
+ * \returns a 0 terminated array of axes or NULL on failure; call SDL_GetError() for more information. This should be freed with SDL_free() when it is no longer needed.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               font.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetFontAxisValue
+ * \sa TTF_SetFontAxisValue
+ */
+extern SDL_DECLSPEC TTF_FontAxis * SDLCALL TTF_GetFontAxes(const TTF_Font *font, int *count);
+
+/**
+ * Set the value of a variation axis in a variable font.
+ *
+ * The value is clamped to the range of the axis.
+ *
+ * This updates any TTF_Text objects using this font, and clears
+ * already-generated glyphs, if any, from the cache.
+ *
+ * \param font the font to modify.
+ * \param tag the OpenType tag of the axis, e.g. TTF_StringToTag("wght").
+ * \param value the new value of the axis.
+ * \returns true on success or false on failure; call SDL_GetError() for more
+ *          information.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               font.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetFontAxes
+ * \sa TTF_GetFontAxisValue
+ */
+extern SDL_DECLSPEC bool SDLCALL TTF_SetFontAxisValue(TTF_Font *font, Uint32 tag, float value);
+
+/**
+ * Get the value of a variation axis in a variable font.
+ *
+ * \param font the font to query.
+ * \param tag the OpenType tag of the axis, e.g. TTF_StringToTag("wght").
+ * \param value a pointer filled in with the current value of the axis, may be NULL.
+ * \returns true on success or false on failure; call SDL_GetError() for more
+ *          information.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               font.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetFontAxes
+ * \sa TTF_SetFontAxisValue
+ */
+extern SDL_DECLSPEC bool SDLCALL TTF_GetFontAxisValue(const TTF_Font *font, Uint32 tag, float *value);
+
+/**
  * Font style flags for TTF_Font
  *
  * These are the flags which can be used to set the style of a font in
@@ -678,6 +759,8 @@ extern SDL_DECLSPEC bool SDLCALL TTF_GetFontSDF(const TTF_Font *font);
 /**
  * Query a font's weight, in terms of the lightness/heaviness of the strokes.
  *
+ * For variable fonts, this is the current value of the weight ("wght") axis.
+ *
  * \param font the font to query.
  * \returns the font's current weight.
  *
@@ -794,7 +877,7 @@ extern SDL_DECLSPEC int SDLCALL TTF_GetFontDescent(const TTF_Font *font);
  * every glyph in the font, including tall accented capitals and symbols, so
  * they usually extend well past the ascent and descent.
  *
- * The bounds include the font style and outline, but not fallback fonts.
+ * The bounds include the font style and outline, but not fallback fonts. For variable fonts they describe the default instance of the font.
  *
  * \param font the font to query.
  * \param minx a pointer filled in with the minimum x coordinate, may be NULL.

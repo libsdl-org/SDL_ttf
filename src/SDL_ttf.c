@@ -33,13 +33,11 @@
 #include FT_TRUETYPE_IDS_H
 #include FT_TRUETYPE_TABLES_H
 #include FT_IMAGE_H
-
-// Layered color glyph support, available since FreeType 2.10
-#if (FREETYPE_MAJOR > 2) || (FREETYPE_MAJOR == 2 && FREETYPE_MINOR >= 10)
 #include FT_COLOR_H
-#define TTF_USE_COLOR_LAYERS 1
-#else
-#define TTF_USE_COLOR_LAYERS 0
+#include FT_MULTIPLE_MASTERS_H
+
+#if (FREETYPE_MAJOR < 2) || (FREETYPE_MAJOR == 2 && FREETYPE_MINOR < 10)
+#error SDL_ttf requires FreeType 2.10 or newer
 #endif
 
 // Enable Signed Distance Field rendering (requires latest FreeType version)
@@ -286,6 +284,9 @@ struct TTF_Font {
     // Freetype2 maintains all sorts of useful info itself
     FT_Face face;
     long face_index;
+
+    // The variation axes of a variable font, or NULL
+    FT_MM_Var *mm_var;
 
     // Properties exposed to the application
     SDL_PropertiesID props;
@@ -1997,6 +1998,42 @@ static void TTF_CloseFontSource(SDL_IOStream *src)
     SDL_CloseIO(src);
 }
 
+static int FindFontAxis(const TTF_Font *font, Uint32 tag)
+{
+    if (font->mm_var) {
+        for (FT_UInt i = 0; i < font->mm_var->num_axis; ++i) {
+            if ((Uint32)font->mm_var->axis[i].tag == tag) {
+                return (int)i;
+            }
+        }
+    }
+
+    char name[5];
+    TTF_TagToString(tag, name, sizeof(name));
+    SDL_SetError("Font doesn't have a '%s' variation axis", name);
+    return -1;
+}
+
+static void UpdateVariableFontWeight(TTF_Font *font)
+{
+    if (!font->mm_var) {
+        return;
+    }
+
+    for (FT_UInt i = 0; i < font->mm_var->num_axis; ++i) {
+        if (font->mm_var->axis[i].tag == FT_MAKE_TAG('w', 'g', 'h', 't')) {
+            FT_Fixed *coords = SDL_stack_alloc(FT_Fixed, font->mm_var->num_axis);
+            if (coords) {
+                if (FT_Get_Var_Design_Coordinates(font->face, font->mm_var->num_axis, coords) == 0) {
+                    font->weight = (int)SDL_roundf(coords[i] / 65536.0f);
+                }
+                SDL_stack_free(coords);
+            }
+            break;
+        }
+    }
+}
+
 TTF_Font *TTF_OpenFontWithProperties(SDL_PropertiesID props)
 {
     TTF_Font *existing_font = SDL_GetPointerProperty(props, TTF_PROP_FONT_CREATE_EXISTING_FONT_POINTER, NULL);
@@ -2164,6 +2201,24 @@ TTF_Font *TTF_OpenFontWithProperties(SDL_PropertiesID props)
     font->face = face;
     font->face_index = face_index;
 
+    // Get the variation axes, if this is a variable font
+    if (FT_HAS_MULTIPLE_MASTERS(face)) {
+        if (FT_Get_MM_Var(face, &font->mm_var) != 0) {
+            font->mm_var = NULL;
+        }
+    }
+    if (existing_font && existing_font->mm_var && font->mm_var &&
+        existing_font->face_index == face_index &&
+        existing_font->mm_var->num_axis == font->mm_var->num_axis) {
+        FT_Fixed *coords = SDL_stack_alloc(FT_Fixed, font->mm_var->num_axis);
+        if (coords) {
+            if (FT_Get_Var_Design_Coordinates(existing_font->face, font->mm_var->num_axis, coords) == 0) {
+                FT_Set_Var_Design_Coordinates(face, font->mm_var->num_axis, coords);
+            }
+            SDL_stack_free(coords);
+        }
+    }
+
     // Set charmap for loaded font
     found = NULL;
 #if 0 // Font debug code
@@ -2221,6 +2276,7 @@ TTF_Font *TTF_OpenFontWithProperties(SDL_PropertiesID props)
             font->weight = TTF_FONT_WEIGHT_NORMAL;
         }
     }
+    UpdateVariableFontWeight(font);
 
 #if TTF_USE_HARFBUZZ
     font->hb_font = hb_ft_font_create(face, NULL);
@@ -2607,7 +2663,6 @@ static bool Load_Glyph(TTF_Font *font, c_glyph *cached, int want, int translatio
             }
         }
 
-#if TTF_USE_COLOR_LAYERS
         // Color glyphs made of COLR layers can have an empty base outline, so measure the rendered color image instead
         if (cached->sz_rows == 0 && cached->sz_width == 0 && FT_HAS_COLOR(font->face)) {
             FT_LayerIterator iterator;
@@ -2632,7 +2687,6 @@ static bool Load_Glyph(TTF_Font *font, c_glyph *cached, int want, int translatio
                 slot = font->face->glyph;
             }
         }
-#endif
 
         // All FP 26.6 are 'long' but 'int' should be engouh
         cached->advance  = (int)slot->metrics.horiAdvance; // FP 26.6
@@ -5717,6 +5771,145 @@ bool TTF_GetFontDPI(TTF_Font *font, int *hdpi, int *vdpi)
     return true;
 }
 
+TTF_FontAxis *TTF_GetFontAxes(const TTF_Font *font, int *count)
+{
+    if (count) {
+        *count = 0;
+    }
+
+    TTF_CHECK_FONT(font, NULL);
+
+    FT_MM_Var *mm_var = font->mm_var;
+    int num_axes = mm_var ? (int)mm_var->num_axis : 0;
+    size_t names_size = 0;
+    for (int i = 0; i < num_axes; ++i) {
+        if (mm_var->axis[i].name) {
+            names_size += SDL_strlen(mm_var->axis[i].name) + 1;
+        }
+    }
+
+    // Allocate the axes and their names together, so they can be freed with one call
+    TTF_FontAxis *axes = (TTF_FontAxis *)SDL_calloc(1, (num_axes + 1) * sizeof(*axes) + names_size);
+    if (!axes) {
+        return NULL;
+    }
+
+    char *names = (char *)&axes[num_axes + 1];
+    for (int i = 0; i < num_axes; ++i) {
+        const FT_Var_Axis *axis = &mm_var->axis[i];
+        TTF_FontAxis *entry = &axes[i];
+
+        entry->tag = (Uint32)axis->tag;
+        if (axis->name) {
+            size_t length = SDL_strlen(axis->name) + 1;
+            SDL_memcpy(names, axis->name, length);
+            entry->name = names;
+            names += length;
+        }
+        entry->min_value = axis->minimum / 65536.0f;
+        entry->default_value = axis->def / 65536.0f;
+        entry->max_value = axis->maximum / 65536.0f;
+
+        FT_UInt flags = 0;
+        FT_Get_Var_Axis_Flags(mm_var, (FT_UInt)i, &flags);
+        if (flags & FT_VAR_AXIS_FLAG_HIDDEN) {
+            entry->hidden = true;
+        }
+    }
+
+    if (count) {
+        *count = num_axes;
+    }
+    return axes;
+}
+
+bool TTF_SetFontAxisValue(TTF_Font *font, Uint32 tag, float value)
+{
+    TTF_CHECK_FONT(font, false);
+
+    int axis = FindFontAxis(font, tag);
+    if (axis < 0) {
+        return false;
+    }
+
+    // Clamp before converting to 16.16 fixed point, so large values can't overflow
+    FT_MM_Var *mm_var = font->mm_var;
+    const FT_Var_Axis *info = &mm_var->axis[axis];
+    value = SDL_clamp(value, info->minimum / 65536.0f, info->maximum / 65536.0f);
+    FT_Fixed coord = (FT_Fixed)SDL_lroundf(value * 65536.0f);
+    coord = SDL_clamp(coord, info->minimum, info->maximum);
+
+    FT_Fixed *coords = SDL_stack_alloc(FT_Fixed, mm_var->num_axis);
+    if (!coords) {
+        return false;
+    }
+
+    FT_Error error = FT_Get_Var_Design_Coordinates(font->face, mm_var->num_axis, coords);
+    if (error) {
+        SDL_stack_free(coords);
+        return TTF_SetFTError("Couldn't get font variation", error);
+    }
+    if (coords[axis] == coord) {
+        SDL_stack_free(coords);
+        return true;
+    }
+
+    coords[axis] = coord;
+    error = FT_Set_Var_Design_Coordinates(font->face, mm_var->num_axis, coords);
+    SDL_stack_free(coords);
+    if (error) {
+        return TTF_SetFTError("Couldn't set font variation", error);
+    }
+
+    // The glyphs and metrics depend on the variation, so update them the same way as when the size changes
+    UpdateVariableFontWeight(font);
+    TTF_InitFontMetrics(font);
+    Flush_Cache(font);
+    UpdateFontText(font);
+
+#if TTF_USE_HARFBUZZ
+    // Call when size or variations settings on underlying FT_Face change.
+    hb_ft_font_changed(font->hb_font);
+#endif
+
+    return true;
+}
+
+bool TTF_GetFontAxisValue(const TTF_Font *font, Uint32 tag, float *value)
+{
+    bool result;
+
+    if (value) {
+        *value = 0.0f;
+    }
+
+    TTF_CHECK_FONT(font, false);
+
+    int axis = FindFontAxis(font, tag);
+    if (axis < 0) {
+        return false;
+    }
+
+    FT_MM_Var *mm_var = font->mm_var;
+    FT_Fixed *coords = SDL_stack_alloc(FT_Fixed, mm_var->num_axis);
+    if (!coords) {
+        return false;
+    }
+
+    FT_Error error = FT_Get_Var_Design_Coordinates(font->face, mm_var->num_axis, coords);
+    if (error) {
+        result = TTF_SetFTError("Couldn't get font variation", error);
+    } else {
+        if (value) {
+            *value = coords[axis] / 65536.0f;
+        }
+        result = true;
+    }
+    SDL_stack_free(coords);
+
+    return result;
+}
+
 void TTF_SetFontStyle(TTF_Font *font, TTF_FontStyleFlags style)
 {
     TTF_FontStyleFlags prev_style;
@@ -6279,6 +6472,9 @@ void TTF_CloseFont(TTF_Font *font)
         SDL_DestroyProperties(font->props);
     }
     if (font->face) {
+        if (font->mm_var) {
+            FT_Done_MM_Var(TTF_state.library, font->mm_var);
+        }
         FT_Done_Face(font->face);
     }
     if (font->stroker) {

@@ -126,6 +126,9 @@ SDL3_ttf_0.0.0 {
     TTF_SetFontCharSpacing;
     TTF_GetFontCharSpacing;
     TTF_GetFontBounds;
+    TTF_GetFontAxes;
+    TTF_SetFontAxisValue;
+    TTF_GetFontAxisValue;
     # extra symbols go here (don't modify this line)
   local: *;
 };

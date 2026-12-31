@@ -125,4 +125,7 @@ _TTF_WasInit
 _TTF_SetFontCharSpacing
 _TTF_GetFontCharSpacing
 _TTF_GetFontBounds
+_TTF_GetFontAxes
+_TTF_SetFontAxisValue
+_TTF_GetFontAxisValue
 # extra symbols go here (don't modify this line)
