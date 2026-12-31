@@ -314,7 +314,7 @@ static void DrawCopy(TTF_SurfaceTextEngineTextData *data, const TTF_CopyOperatio
         data->color.g != glyph->color.g ||
         data->color.b != glyph->color.b ||
         data->color.a != glyph->color.a) {
-        if (glyph->image_type == TTF_IMAGE_ALPHA) {
+        if (glyph->image_type != TTF_IMAGE_COLOR) {
             SDL_SetSurfaceColorMod(glyph->surface, data->color.r, data->color.g, data->color.b);
         } else {
             // Don't alter the color data in the image

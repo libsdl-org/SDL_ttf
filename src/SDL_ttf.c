@@ -3215,9 +3215,7 @@ SDL_Surface *TTF_GetGlyphImageForIndex(TTF_Font *font, Uint32 glyph_index, TTF_I
 
     if (image->is_color) {
         if (image_type) {
-            // We can't tell the difference between SDF data and say, color emoji
-            // Hopefully the application sets the right mode on the font.
-            *image_type = (font->render_sdf ? TTF_IMAGE_SDF : TTF_IMAGE_COLOR);
+            *image_type = TTF_IMAGE_COLOR;
         }
 
         if (surface->pitch == image->pitch) {
@@ -3234,7 +3232,7 @@ SDL_Surface *TTF_GetGlyphImageForIndex(TTF_Font *font, Uint32 glyph_index, TTF_I
         }
     } else {
         if (image_type) {
-            *image_type = TTF_IMAGE_ALPHA;
+            *image_type = (font->render_sdf ? TTF_IMAGE_SDF : TTF_IMAGE_ALPHA);
         }
 
         int row, col;
