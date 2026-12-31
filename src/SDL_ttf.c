@@ -34,6 +34,14 @@
 #include FT_TRUETYPE_TABLES_H
 #include FT_IMAGE_H
 
+// Layered color glyph support, available since FreeType 2.10
+#if (FREETYPE_MAJOR > 2) || (FREETYPE_MAJOR == 2 && FREETYPE_MINOR >= 10)
+#include FT_COLOR_H
+#define TTF_USE_COLOR_LAYERS 1
+#else
+#define TTF_USE_COLOR_LAYERS 0
+#endif
+
 // Enable Signed Distance Field rendering (requires latest FreeType version)
 #if defined(FT_RASTER_FLAG_SDF)
 #  define TTF_USE_SDF 1
@@ -2590,6 +2598,33 @@ static bool Load_Glyph(TTF_Font *font, c_glyph *cached, int want, int translatio
                 cached->sz_width = maxx - minx;
             }
         }
+
+#if TTF_USE_COLOR_LAYERS
+        // Color glyphs made of COLR layers can have an empty base outline, so measure the rendered color image instead
+        if (cached->sz_rows == 0 && cached->sz_width == 0 && FT_HAS_COLOR(font->face)) {
+            FT_LayerIterator iterator;
+            FT_UInt layer_glyph, layer_color;
+
+            iterator.p = NULL;
+            if (FT_Get_Color_Glyph_Layer(font->face, cached->index, &layer_glyph, &layer_color, &iterator)) {
+                if (FT_Load_Glyph(font->face, cached->index, ft_load | FT_LOAD_COLOR) == 0 &&
+                    FT_Render_Glyph(font->face->glyph, FT_RENDER_MODE_NORMAL) == 0) {
+                    slot = font->face->glyph;
+                    cached->sz_left  = slot->bitmap_left;
+                    cached->sz_top   = slot->bitmap_top;
+                    cached->sz_rows  = slot->bitmap.rows;
+                    cached->sz_width = slot->bitmap.width;
+                }
+
+                // Reload the glyph as originally requested
+                error = FT_Load_Glyph(font->face, cached->index, ft_load);
+                if (error) {
+                    return TTF_SetFTError("FT_Load_Glyph() failed", error);
+                }
+                slot = font->face->glyph;
+            }
+        }
+#endif
 
         // All FP 26.6 are 'long' but 'int' should be engouh
         cached->advance  = (int)slot->metrics.horiAdvance; // FP 26.6
