@@ -109,6 +109,7 @@
 		F384BCD4261EC2BE0028A248 /* type42.c in Sources */ = {isa = PBXBuildFile; fileRef = F384BCD3261EC2BE0028A248 /* type42.c */; };
 		F384BCDF261EC2CF0028A248 /* winfnt.c in Sources */ = {isa = PBXBuildFile; fileRef = F384BCDE261EC2CF0028A248 /* winfnt.c */; };
 		F384BCF2261EC5130028A248 /* ftcache.c in Sources */ = {isa = PBXBuildFile; fileRef = F384BCF1261EC5130028A248 /* ftcache.c */; };
+		F3C5217D30A789AD0009366C /* SDL_hashtable_names.h in Headers */ = {isa = PBXBuildFile; fileRef = F3C5217C30A789AD0009366C /* SDL_hashtable_names.h */; };
 		F3CD08932D8E254E00B1F9D2 /* CoreText.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F3CD08902D8E254E00B1F9D2 /* CoreText.framework */; };
 		F3CD08942D8E254E00B1F9D2 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F3CD08912D8E254E00B1F9D2 /* CoreFoundation.framework */; };
 		F3CD08952D8E254E00B1F9D2 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F3CD08922D8E254E00B1F9D2 /* CoreGraphics.framework */; };
@@ -208,6 +209,7 @@
 		F384BCD3261EC2BE0028A248 /* type42.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = type42.c; path = ../external/freetype/src/type42/type42.c; sourceTree = "<group>"; };
 		F384BCDE261EC2CF0028A248 /* winfnt.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = winfnt.c; path = ../external/freetype/src/winfonts/winfnt.c; sourceTree = "<group>"; };
 		F384BCF1261EC5130028A248 /* ftcache.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = ftcache.c; path = ../external/freetype/src/cache/ftcache.c; sourceTree = "<group>"; };
+		F3C5217C30A789AD0009366C /* SDL_hashtable_names.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SDL_hashtable_names.h; sourceTree = "<group>"; };
 		F3CD08902D8E254E00B1F9D2 /* CoreText.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreText.framework; path = System/Library/Frameworks/CoreText.framework; sourceTree = SDKROOT; };
 		F3CD08912D8E254E00B1F9D2 /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = System/Library/Frameworks/CoreFoundation.framework; sourceTree = SDKROOT; };
 		F3CD08922D8E254E00B1F9D2 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
@@ -278,12 +280,13 @@
 		08FB77ACFE841707C02AAC07 /* Library Source */ = {
 			isa = PBXGroup;
 			children = (
-				F34125902D4867C400D6C2B7 /* PlutoSVG */,
 				F384BB6A261EC02C0028A248 /* FreeType */,
 				F384BD04261EC64F0028A248 /* HarfBuzz */,
+				F34125902D4867C400D6C2B7 /* PlutoSVG */,
 				F344FFBE2D3EB53C003F26D7 /* SDL_gpu_textengine.c */,
 				F3F7BDF12CB6FD6700C984AF /* SDL_hashtable.h */,
 				F3F7BDF22CB6FD6700C984AF /* SDL_hashtable.c */,
+				F3C5217C30A789AD0009366C /* SDL_hashtable_names.h */,
 				F34125C52D491AA800D6C2B7 /* SDL_hashtable_ttf.h */,
 				F34125C62D491AA800D6C2B7 /* SDL_hashtable_ttf.c */,
 				F3F7BDF32CB6FD6700C984AF /* SDL_renderer_textengine.c */,
@@ -439,6 +442,7 @@
 				F34125942D486A1500D6C2B7 /* plutosvg.h in Headers */,
 				F3F7BDF72CB6FD6700C984AF /* SDL_hashtable.h in Headers */,
 				F34125C72D491AA800D6C2B7 /* SDL_hashtable_ttf.h in Headers */,
+				F3C5217D30A789AD0009366C /* SDL_hashtable_names.h in Headers */,
 				F3F7BDF82CB6FD6700C984AF /* stb_rect_pack.h in Headers */,
 				BE48FD5F07AFA17000BB41DA /* SDL_ttf.h in Headers */,
 				F33F083D2CC41C810062C26D /* SDL_textengine.h in Headers */,
