@@ -788,7 +788,11 @@ extern SDL_DECLSPEC int SDLCALL TTF_GetFontDescent(const TTF_Font *font);
 /**
  * Query the bounds that contain any glyph in a font.
  *
- * The bounds are relative to the glyph origin on the baseline, with y increasing upwards, like TTF_GetGlyphMetrics(). This is useful for reserving space before you know what text will be drawn. The bounds cover every glyph in the font, including tall accented capitals and symbols, so they usually extend well past the ascent and descent.
+ * The bounds are relative to the glyph origin on the baseline, with y
+ * increasing upwards, like TTF_GetGlyphMetrics(). This is useful for
+ * reserving space before you know what text will be drawn. The bounds cover
+ * every glyph in the font, including tall accented capitals and symbols, so
+ * they usually extend well past the ascent and descent.
  *
  * The bounds include the font style and outline, but not fallback fonts.
  *
