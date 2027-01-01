@@ -851,6 +851,8 @@ extern SDL_DECLSPEC int SDLCALL TTF_GetFontHeight(const TTF_Font *font);
  *
  * This is a positive value, relative to the baseline.
  *
+ * This includes adjustment for any font outline.
+ *
  * \param font the font to query.
  * \returns the font's ascent.
  *
@@ -873,6 +875,48 @@ extern SDL_DECLSPEC int SDLCALL TTF_GetFontAscent(const TTF_Font *font);
  * \since This function is available since SDL_ttf 3.0.0.
  */
 extern SDL_DECLSPEC int SDLCALL TTF_GetFontDescent(const TTF_Font *font);
+
+/**
+ * Query the cap height of a font.
+ *
+ * This is the height of flat capital letters like 'H' above the baseline. It is a positive value, relative to the baseline.
+ *
+ * This comes from the font's OS/2 table if available, otherwise it is measured from the 'H' glyph. If neither is available, this returns 0.
+ *
+ * This includes adjustment for any font outline.
+ *
+ * \param font the font to query.
+ * \returns the font's cap height.
+ *
+ * \threadsafety It is safe to call this function from any thread.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetFontAscent
+ * \sa TTF_GetFontXHeight
+ */
+extern SDL_DECLSPEC int SDLCALL TTF_GetFontCapHeight(const TTF_Font *font);
+
+/**
+ * Query the x-height of a font.
+ *
+ * This is the height of flat lowercase letters like 'x' above the baseline. It is a positive value, relative to the baseline.
+ *
+ * This comes from the font's OS/2 table if available, otherwise it is measured from the 'x' glyph. If neither is available, this returns 0.
+ *
+ * This includes adjustment for any font outline.
+ *
+ * \param font the font to query.
+ * \returns the font's x-height.
+ *
+ * \threadsafety It is safe to call this function from any thread.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetFontAscent
+ * \sa TTF_GetFontCapHeight
+ */
+extern SDL_DECLSPEC int SDLCALL TTF_GetFontXHeight(const TTF_Font *font);
 
 /**
  * Query the bounds that contain any glyph in a font.

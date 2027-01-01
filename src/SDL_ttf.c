@@ -305,6 +305,8 @@ struct TTF_Font {
     int ascent;
     int descent;
     int lineskip;
+    int cap_height;
+    int x_height;
 
     // The font style
     TTF_FontStyleFlags style;
@@ -2515,6 +2517,24 @@ void TTF_ClearFallbackFonts(TTF_Font *font)
 }
 
 // Update font parameter depending on a style change
+static int TTF_GetGlyphTop(TTF_Font *font, Uint32 ch)
+{
+    FT_Face face = font->face;
+    FT_UInt idx = FT_Get_Char_Index(face, ch);
+    FT_Int32 flags = FT_LOAD_DEFAULT;
+
+    if (!idx) {
+        return 0;
+    }
+    if (FT_IS_SCALABLE(face)) {
+        flags |= FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP;
+    }
+    if (FT_Load_Glyph(face, idx, flags) != 0) {
+        return 0;
+    }
+    return FT_CEIL(face->glyph->metrics.horiBearingY);
+}
+
 static void TTF_InitFontMetrics(TTF_Font *font)
 {
     FT_Face face = font->face;
@@ -2544,6 +2564,22 @@ static void TTF_InitFontMetrics(TTF_Font *font)
 
     if (font->line_thickness < 1) {
         font->line_thickness = 1;
+    }
+
+    // Use the OS/2 table values if available, otherwise measure 'H' and 'x'
+    const TT_OS2 *os2 = (const TT_OS2 *)FT_Get_Sfnt_Table(face, FT_SFNT_OS2);
+    font->cap_height = 0;
+    font->x_height = 0;
+    if (os2 && os2->version >= 2 && os2->version != 0xFFFF && FT_IS_SCALABLE(face)) {
+        FT_Fixed scale = face->size->metrics.y_scale;
+        font->cap_height = FT_CEIL(FT_MulFix(os2->sCapHeight, scale));
+        font->x_height = FT_CEIL(FT_MulFix(os2->sxHeight, scale));
+    }
+    if (font->cap_height <= 0) {
+        font->cap_height = SDL_max(TTF_GetGlyphTop(font, 'H'), 0);
+    }
+    if (font->x_height <= 0) {
+        font->x_height = SDL_max(TTF_GetGlyphTop(font, 'x'), 0);
     }
 
     font->underline_top_row     = font->ascent - underline_offset - 1;
@@ -6156,6 +6192,20 @@ int TTF_GetFontDescent(const TTF_Font *font)
     TTF_CHECK_FONT(font, 0);
 
     return font->descent;
+}
+
+int TTF_GetFontCapHeight(const TTF_Font *font)
+{
+    TTF_CHECK_FONT(font, 0);
+
+    return font->cap_height + 2 * font->outline;
+}
+
+int TTF_GetFontXHeight(const TTF_Font *font)
+{
+    TTF_CHECK_FONT(font, 0);
+
+    return font->x_height + 2 * font->outline;
 }
 
 bool TTF_GetFontBounds(const TTF_Font *font, int *minx, int *maxx, int *miny, int *maxy)

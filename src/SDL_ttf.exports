@@ -130,4 +130,6 @@ _TTF_SetFontAxisValue
 _TTF_GetFontAxisValue
 _TTF_SetFontFeatures
 _TTF_GetFontFeatures
+_TTF_GetFontCapHeight
+_TTF_GetFontXHeight
 # extra symbols go here (don't modify this line)
