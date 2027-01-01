@@ -1240,6 +1240,61 @@ extern SDL_DECLSPEC Uint32 SDLCALL TTF_GetGlyphScript(Uint32 ch);
 extern SDL_DECLSPEC bool SDLCALL TTF_SetFontLanguage(TTF_Font *font, const char *language_bcp47);
 
 /**
+ * An OpenType feature setting.
+ *
+ * \since This struct is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_SetFontFeatures
+ */
+typedef struct TTF_FontFeature
+{
+    Uint32 tag;     /**< The OpenType tag of the feature, e.g. TTF_StringToTag("smcp") */
+    Uint32 value;   /**< 0 to disable the feature, 1 to enable it, or for features with alternates, the alternate to use */
+} TTF_FontFeature;
+
+/**
+ * Set the OpenType features used when shaping text with a font.
+ *
+ * This sets the complete set of features to use when shaping text with this font. Features that aren't in this list keep their default settings.
+ *
+ * The kerning setting from TTF_SetFontKerning() is applied before these features, so a "kern" feature in this list overrides it.
+ *
+ * This updates any TTF_Text objects using this font.
+ *
+ * This function requires SDL_ttf to be built with HarfBuzz support.
+ *
+ * \param font the font to modify.
+ * \param features an array of features, may be NULL if count is 0.
+ * \param count the number of features in the array, or 0 to remove all the features.
+ * \returns true on success or false on failure; call SDL_GetError() for more
+ *          information.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               font.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetFontFeatures
+ */
+extern SDL_DECLSPEC bool SDLCALL TTF_SetFontFeatures(TTF_Font *font, const TTF_FontFeature *features, int count);
+
+/**
+ * Get the OpenType features used when shaping text with a font.
+ *
+ * \param font the font to query.
+ * \param count a pointer filled in with the number of features returned, may be NULL.
+ * \returns a 0 terminated array of the features set with TTF_SetFontFeatures(), or NULL on failure; call SDL_GetError() for more information. This should be freed with SDL_free() when it is no longer needed.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               font.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_SetFontFeatures
+ */
+extern SDL_DECLSPEC TTF_FontFeature * SDLCALL TTF_GetFontFeatures(const TTF_Font *font, int *count);
+
+/**
  * Check whether a glyph is provided by the font for a UNICODE codepoint.
  *
  * \param font the font to query.

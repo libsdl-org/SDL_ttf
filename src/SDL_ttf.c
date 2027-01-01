@@ -349,6 +349,11 @@ struct TTF_Font {
 #if TTF_USE_HARFBUZZ
     hb_font_t *hb_font;
     hb_language_t hb_language;
+
+    // OpenType features, and the HarfBuzz version with an extra kerning feature first
+    TTF_FontFeature *features;
+    int num_features;
+    hb_feature_t *hb_features;
 #endif
     Uint32 script; // ISO 15924 script tag
     TTF_Direction direction;
@@ -2260,6 +2265,11 @@ TTF_Font *TTF_OpenFontWithProperties(SDL_PropertiesID props)
         font->outline = existing_font->outline;
         font->ft_load_target = existing_font->ft_load_target;
         font->enable_kerning = existing_font->enable_kerning;
+#if TTF_USE_HARFBUZZ
+        if (existing_font->num_features > 0) {
+            TTF_SetFontFeatures(font, existing_font->features, existing_font->num_features);
+        }
+#endif
     } else {
         font->style = TTF_STYLE_NORMAL;
         font->outline = 0;
@@ -3460,13 +3470,19 @@ static bool CollectGlyphsFromFont(TTF_Font *font, const char *text, size_t lengt
     hb_buffer_add_utf8(hb_buffer, text, (int)length, 0, -1);
     hb_buffer_guess_segment_properties(hb_buffer);
 
-    hb_feature_t userfeatures[1];
-    userfeatures[0].tag = HB_TAG('k','e','r','n');
-    userfeatures[0].value = font->enable_kerning;
-    userfeatures[0].start = HB_FEATURE_GLOBAL_START;
-    userfeatures[0].end = HB_FEATURE_GLOBAL_END;
+    hb_feature_t kerning;
+    hb_feature_t *features = &kerning;
+    unsigned int num_features = 1;
+    if (font->hb_features) {
+        features = font->hb_features;
+        num_features += (unsigned int)font->num_features;
+    }
+    features[0].tag = HB_TAG('k','e','r','n');
+    features[0].value = font->enable_kerning;
+    features[0].start = HB_FEATURE_GLOBAL_START;
+    features[0].end = HB_FEATURE_GLOBAL_END;
 
-    hb_shape(font->hb_font, hb_buffer, userfeatures, 1);
+    hb_shape(font->hb_font, hb_buffer, features, num_features);
 
     // Get the result
     unsigned int glyph_count_u = 0;
@@ -6430,6 +6446,87 @@ bool TTF_SetFontLanguage(TTF_Font *font, const char *language_bcp47)
 #endif
 }
 
+bool TTF_SetFontFeatures(TTF_Font *font, const TTF_FontFeature *features, int count)
+{
+    TTF_CHECK_FONT(font, false);
+
+    if (count < 0) {
+        return SDL_InvalidParamError("count");
+    }
+    if (count > 0 && !features) {
+        return SDL_InvalidParamError("features");
+    }
+
+#if TTF_USE_HARFBUZZ
+    if (count == font->num_features &&
+        (count == 0 || SDL_memcmp(features, font->features, count * sizeof(*features)) == 0)) {
+        return true;
+    }
+
+    TTF_FontFeature *new_features = NULL;
+    hb_feature_t *new_hb_features = NULL;
+    if (count > 0) {
+        new_features = (TTF_FontFeature *)SDL_malloc(count * sizeof(*new_features));
+        // The first entry is reserved for the kerning feature
+        new_hb_features = (hb_feature_t *)SDL_malloc((count + 1) * sizeof(*new_hb_features));
+        if (!new_features || !new_hb_features) {
+            SDL_free(new_features);
+            SDL_free(new_hb_features);
+            return false;
+        }
+
+        SDL_memcpy(new_features, features, count * sizeof(*new_features));
+        for (int i = 0; i < count; ++i) {
+            hb_feature_t *feature = &new_hb_features[i + 1];
+            feature->tag = (hb_tag_t)features[i].tag;
+            feature->value = features[i].value;
+            feature->start = HB_FEATURE_GLOBAL_START;
+            feature->end = HB_FEATURE_GLOBAL_END;
+        }
+    }
+
+    SDL_free(font->features);
+    SDL_free(font->hb_features);
+    font->features = new_features;
+    font->num_features = count;
+    font->hb_features = new_hb_features;
+
+    UpdateFontText(font);
+    return true;
+#else
+    return SDL_Unsupported();
+#endif
+}
+
+TTF_FontFeature *TTF_GetFontFeatures(const TTF_Font *font, int *count)
+{
+    if (count) {
+        *count = 0;
+    }
+
+    TTF_CHECK_FONT(font, NULL);
+
+    int num_features = 0;
+#if TTF_USE_HARFBUZZ
+    num_features = font->num_features;
+#endif
+
+    TTF_FontFeature *features = (TTF_FontFeature *)SDL_calloc(num_features + 1, sizeof(*features));
+    if (!features) {
+        return NULL;
+    }
+#if TTF_USE_HARFBUZZ
+    if (num_features > 0) {
+        SDL_memcpy(features, font->features, num_features * sizeof(*features));
+    }
+#endif
+
+    if (count) {
+        *count = num_features;
+    }
+    return features;
+}
+
 static bool RemoveOneTextCallback(void *userdata, const SDL_HashTable *table, const void *key, const void *value)
 {
     TTF_Font *font = (TTF_Font *)userdata;
@@ -6467,6 +6564,8 @@ void TTF_CloseFont(TTF_Font *font)
 
 #if TTF_USE_HARFBUZZ
     hb_font_destroy(font->hb_font);
+    SDL_free(font->features);
+    SDL_free(font->hb_features);
 #endif
     if (font->props) {
         SDL_DestroyProperties(font->props);
