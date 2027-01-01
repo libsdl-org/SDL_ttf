@@ -1501,8 +1501,6 @@ static bool Render_Line_TextEngine(TTF_Font *font, TTF_Direction direction, int 
         int offset = pos->offset;
         c_glyph *glyph = pos->glyph;
         int above_w, above_h;
-        int glyph_x = 0;
-        int glyph_y = 0;
         int glyph_width = glyph->sz_width;
         int glyph_rows = glyph->sz_rows;
         TTF_DrawOperation *op;
@@ -1523,42 +1521,39 @@ static bool Render_Line_TextEngine(TTF_Font *font, TTF_Direction direction, int 
             above_h = y + glyph_rows  - (ystart + height);
 
             if (x < 0) {
-                int tmp = -x;
+                glyph_width += x;
                 x = 0;
-                glyph_x += tmp;
-                glyph_width -= tmp;
             }
             if (above_w > 0) {
                 glyph_width -= above_w;
             }
             if (y < 0) {
-                int tmp = -y;
+                glyph_rows += y;
                 y = 0;
-                glyph_y += tmp;
-                glyph_rows -= tmp;
             }
             if (above_h > 0) {
                 glyph_rows -= above_h;
             }
         }
 
-        if (glyph_width > 0 && glyph_rows > 0) {
-            op = &ops[op_index++];
-            op->cmd = TTF_DRAW_COMMAND_COPY;
-            op->copy.text_offset = offset;
-            op->copy.glyph_font = glyph_font;
-            op->copy.glyph_index = idx;
-            op->copy.src.x = glyph_x;
-            op->copy.src.y = glyph_y;
-            op->copy.src.w = glyph_width + 2 * font->outline;
-            op->copy.src.h = glyph_rows + 2 * font->outline;
-            op->copy.dst.x = x;
-            op->copy.dst.y = y;
-            op->copy.dst.w = op->copy.src.w;
-            op->copy.dst.h = op->copy.src.h;
-            if (glyph_font->render_sdf) {
-                op->copy.dst.x -= DEFAULT_SDF_SPREAD;
-                op->copy.dst.y -= DEFAULT_SDF_SPREAD;
+        // Draw using the metrics from the image the text engines use, which includes italics, outline, and SDF spread
+        TTF_Image *image;
+        if (glyph_width > 0 && glyph_rows > 0 &&
+            Find_GlyphByIndex(glyph_font, idx, COLOR, 0, 0, NULL, &image)) {
+            if (image->width > 0 && image->rows > 0) {
+                op = &ops[op_index++];
+                op->cmd = TTF_DRAW_COMMAND_COPY;
+                op->copy.text_offset = offset;
+                op->copy.glyph_font = glyph_font;
+                op->copy.glyph_index = idx;
+                op->copy.src.x = 0;
+                op->copy.src.y = 0;
+                op->copy.src.w = image->width;
+                op->copy.src.h = image->rows;
+                op->copy.dst.x = xstart + FT_FLOOR(pos->x) + image->left;
+                op->copy.dst.y = ystart + FT_FLOOR(pos->y) - image->top;
+                op->copy.dst.w = op->copy.src.w;
+                op->copy.dst.h = op->copy.src.h;
             }
         } else {
             // Use the distance to the next glyph as our bounds width
