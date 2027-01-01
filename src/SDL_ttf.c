@@ -3985,6 +3985,12 @@ static size_t GetStringLength(const char *text, size_t length)
     return SDL_strnlen(text, length);
 }
 
+static bool IsRightToLeftLayout(const GlyphPositions *positions)
+{
+    // Right to left layout has the glyphs in visual order, so the first glyph isn't at the start of the text
+    return positions->len > 0 && positions->pos[0].offset != 0;
+}
+
 static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, int *w, int *h, int *xstart, int *ystart, bool measure_width, int max_width, int *measured_width, size_t *measured_length)
 {
     int x = 0;
@@ -4024,7 +4030,7 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
     maxy = font->height;
 
     if (positions->len > 0) {
-        if (positions->pos[0].offset == 0) {
+        if (!IsRightToLeftLayout(positions)) {
             // Left to right layout
             for (int i = 0; i < positions->len; ++i) {
                 GlyphPosition *pos = &positions->pos[i];
@@ -4137,6 +4143,135 @@ static bool TTF_Size_Internal(TTF_Font *font, const char *text, size_t length, T
     return true;
 }
 
+static bool CharacterIsDelimiter(Uint32 c)
+{
+    if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+        return true;
+    }
+    return false;
+}
+
+static bool CharacterIsNewLine(Uint32 c)
+{
+    if (c == '\n') {
+        return true;
+    }
+    return false;
+}
+
+// Estimate how much of a string to shape when measuring it against a maximum width.
+// 'measure_length' is where the unshaped text goes past 'width', plus some additional
+// context to cover ligatures, glyph clusters and kerning. 'valid_length' is how much
+// of that string is expected to shape the same way as the full string.
+static void EstimateMeasureLength(TTF_Font *font, const char *text, size_t length, int width, size_t *valid_length, size_t *measure_length)
+{
+    const int MIN_CONTEXT = 32;
+    const int MAX_CONTEXT = 256;
+    const char *start = text;
+    const char *valid_end = NULL;
+    FT_Pos x = 0;
+    int context = -1;
+
+    while (length > 0) {
+        const char *current = text;
+        Uint32 c = SDL_StepUTF8(&text, &length);
+        if (c == 0) {
+            break;
+        }
+        if (context >= 0) {
+            ++context;
+            if (context >= MIN_CONTEXT && CharacterIsDelimiter(c)) {
+                // Shaping doesn't usually cross word boundaries
+                valid_end = current;
+                break;
+            }
+            if (context == (MAX_CONTEXT - MIN_CONTEXT)) {
+                valid_end = current;
+            } else if (context == MAX_CONTEXT) {
+                break;
+            }
+            continue;
+        }
+        if (c == SDL_INVALID_UNICODE_CODEPOINT || c == UNICODE_BOM_NATIVE || c == UNICODE_BOM_SWAPPED) {
+            continue;
+        }
+        c_glyph *glyph = NULL;
+        if (Find_GlyphMetrics(font, c, &glyph, true)) {
+            x += glyph->advance;
+            if (FT_CEIL(x) > width) {
+                context = 0;
+            }
+        }
+    }
+    *measure_length = (size_t)(text - start);
+    if (valid_end) {
+        *valid_length = (size_t)(valid_end - start);
+    } else {
+        *valid_length = *measure_length;
+    }
+}
+
+static bool PrefixHasSameScript(const char *text, size_t length, Uint32 script, size_t prefix_length)
+{
+#if TTF_USE_HARFBUZZ
+    if (script == 0) {
+        // HarfBuzz guesses the script and direction from the first character with a strong script
+        hb_unicode_funcs_t *funcs = hb_unicode_funcs_get_default();
+        const char *start = text;
+        while (length > 0) {
+            Uint32 c = SDL_StepUTF8(&text, &length);
+            if (c == 0) {
+                break;
+            }
+
+            hb_script_t s = hb_unicode_script(funcs, c);
+            if (s != HB_SCRIPT_COMMON &&
+                s != HB_SCRIPT_INHERITED &&
+                s != HB_SCRIPT_UNKNOWN) {
+                // HarfBuzz guesses this script for the entire string, so the prefix needs to include it
+                return ((size_t)(text - start) <= prefix_length);
+            }
+        }
+    }
+#endif
+    return true;
+}
+
+static bool MeasureString(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, int max_width, int *measured_width, size_t *measured_length)
+{
+    if (max_width > 0) {
+        size_t valid_length, measure_length;
+
+        // Leave plenty of margin, the estimate doesn't include kerning or shaping
+        EstimateMeasureLength(font, text, length, max_width + 100, &valid_length, &measure_length);
+        if (measure_length < length && PrefixHasSameScript(text, length, script, measure_length)) {
+            if (!TTF_Size_Internal(font, text, measure_length, direction, script, NULL, NULL, NULL, NULL, true, max_width, measured_width, measured_length)) {
+                return false;
+            }
+
+            bool measure_full_string = false;
+            if (IsRightToLeftLayout(font->positions)) {
+                // Right to left layout is measured relative to the end of the string,
+                // so it needs the full string
+                measure_full_string = true;
+            } else if (*measured_length >= valid_length) {
+                // The text might have been cut off in the middle of a shaping sequence
+                measure_full_string = true;
+            } else if (font->positions->len > 0) {
+                size_t last_cluster = (size_t)font->positions->pos[font->positions->len - 1].offset;
+                if (*measured_length >= last_cluster) {
+                    // The text might have been cut off in the middle of a cluster
+                    measure_full_string = true;
+                }
+            }
+            if (!measure_full_string) {
+                return true;
+            }
+        }
+    }
+    return TTF_Size_Internal(font, text, length, direction, script, NULL, NULL, NULL, NULL, true, max_width, measured_width, measured_length);
+}
+
 bool TTF_GetStringSize(TTF_Font *font, const char *text, size_t length, int *w, int *h)
 {
     length = GetStringLength(text, length);
@@ -4145,8 +4280,16 @@ bool TTF_GetStringSize(TTF_Font *font, const char *text, size_t length, int *w, 
 
 bool TTF_MeasureString(TTF_Font *font, const char *text, size_t length, int max_width, int *measured_width, size_t *measured_length)
 {
+    TTF_CHECK_FONT(font, false);
+    TTF_CHECK_POINTER("text", text, false);
+
+    size_t unused;
+    if (!measured_length) {
+        measured_length = &unused;
+    }
+
     length = GetStringLength(text, length);
-    return TTF_Size_Internal(font, text, length, font->direction, font->script, NULL, NULL, NULL, NULL, true, max_width, measured_width, measured_length);
+    return MeasureString(font, text, length, font->direction, font->script, max_width, measured_width, measured_length);
 }
 
 static SDL_Surface* TTF_Render_Internal(TTF_Font *font, const char *text, size_t length, SDL_Color fg, SDL_Color bg, const render_mode_t render_mode)
@@ -4280,22 +4423,6 @@ SDL_Surface* TTF_RenderGlyph_LCD(TTF_Font *font, Uint32 ch, SDL_Color fg, SDL_Co
     return TTF_RenderText_LCD(font, utf8, (end - utf8), fg, bg);
 }
 
-static bool CharacterIsDelimiter(Uint32 c)
-{
-    if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
-        return true;
-    }
-    return false;
-}
-
-static bool CharacterIsNewLine(Uint32 c)
-{
-    if (c == '\n') {
-        return true;
-    }
-    return false;
-}
-
 static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF_Direction direction, Uint32 script, int xoffset, int wrap_width, bool trim_whitespace, TTF_Line **lines, int *num_lines, int *w, int *h)
 {
     int width, height;
@@ -4375,9 +4502,13 @@ static bool GetWrappedLines(TTF_Font *font, const char *text, size_t length, TTF
                 max_width = SDL_max(max_width - xoffset, 1);
             }
             size_t max_length = 0;
-            if (!TTF_Size_Internal(font, spot, left, direction, script, NULL, NULL, NULL, NULL, true, max_width, NULL, &max_length)) {
-                SDL_SetError("Error measure text");
-                goto done;
+            if (max_width > 0) {
+                if (!MeasureString(font, spot, left, direction, script, max_width, NULL, &max_length)) {
+                    SDL_SetError("Error measure text");
+                    goto done;
+                }
+            } else {
+                max_length = left;
             }
 
             if (wrap_width != 0) {
