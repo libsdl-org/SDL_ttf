@@ -3646,6 +3646,9 @@ static bool CollectGlyphsFromFont(TTF_Font *font, const char *text, size_t lengt
         pos->y_offset = hb_glyph_position[i].y_offset;
         pos->offset = (int)hb_glyph_info[i].cluster;
         if (!Find_GlyphByIndex(font, pos->index, 0, 0, 0, 0, 0, 0, &pos->glyph, NULL)) {
+            // Only keep the positions that were filled in
+            positions->len = i;
+            hb_buffer_destroy(hb_buffer);
             return SDL_SetError("Couldn't find glyph %u in font", pos->index);
         }
     }
@@ -3803,7 +3806,11 @@ static int FillFallbackSpan(TTF_Font *font, const char *text, size_t length, TTF
     GlyphPositions span;
     SDL_zero(span);
     int span_length = (max_offset - min_offset);
-    CollectGlyphsWithFallbacks(font, text + min_offset, span_length, direction, script, &span);
+    if (!CollectGlyphsWithFallbacks(font, text + min_offset, span_length, direction, script, &span)) {
+        // Keep the missing glyphs if the fallback font can't provide these characters
+        SDL_free(span.pos);
+        return stop;
+    }
 
     // Only use the fallback glyphs if they're missing fewer characters than what they replace
     int missing = 0, span_missing = 0;
