@@ -452,7 +452,7 @@ jobs:
         id: deps-extract
         run: |
           mkdir '${{ github.workspace }}/deps-vc'
-          Expand-Archive -Path "${{ steps.deps.outputs.dep-path }}/SDL3-devel-${{ steps.deps.outputs.dep-sdl-version }}-VC.zip}" -DestinationPath "${{ github.workspace }}/deps-vc" -Force
+          Expand-Archive -Path "${{ steps.deps.outputs.dep-path }}/SDL3-devel-${{ steps.deps.outputs.dep-sdl-version }}-VC.zip" -DestinationPath "${{ github.workspace }}/deps-vc" -Force
           echo "path=${{ github.workspace }}/deps-vc" >>$env:GITHUB_OUTPUT
       - name: 'Download MSVC binaries'
         uses: actions/download-artifact@v4
