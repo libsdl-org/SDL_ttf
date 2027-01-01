@@ -457,13 +457,18 @@ typedef struct TTF_FontAxis
 /**
  * Get the variation axes of a variable font.
  *
- * Variable fonts may have one or more axes, such as weight ("wght") or width ("wdth"), that can be set with TTF_SetFontAxisValue() to choose a variation of the font.
+ * Variable fonts may have one or more axes, such as weight ("wght") or width
+ * ("wdth"), that can be set with TTF_SetFontAxisValue() to choose a variation
+ * of the font.
  *
  * Fixed fonts will return an empty list of axes.
  *
  * \param font the font to query.
- * \param count a pointer filled in with the number of axes returned, may be NULL.
- * \returns a 0 terminated array of axes or NULL on failure; call SDL_GetError() for more information. This should be freed with SDL_free() when it is no longer needed.
+ * \param count a pointer filled in with the number of axes returned, may be
+ *              NULL.
+ * \returns a 0 terminated array of axes or NULL on failure; call
+ *          SDL_GetError() for more information. This should be freed with
+ *          SDL_free() when it is no longer needed.
  *
  * \threadsafety This function should be called on the thread that created the
  *               font.
@@ -504,7 +509,8 @@ extern SDL_DECLSPEC bool SDLCALL TTF_SetFontAxisValue(TTF_Font *font, Uint32 tag
  *
  * \param font the font to query.
  * \param tag the OpenType tag of the axis, e.g. TTF_StringToTag("wght").
- * \param value a pointer filled in with the current value of the axis, may be NULL.
+ * \param value a pointer filled in with the current value of the axis, may be
+ *              NULL.
  * \returns true on success or false on failure; call SDL_GetError() for more
  *          information.
  *
@@ -877,7 +883,8 @@ extern SDL_DECLSPEC int SDLCALL TTF_GetFontDescent(const TTF_Font *font);
  * every glyph in the font, including tall accented capitals and symbols, so
  * they usually extend well past the ascent and descent.
  *
- * The bounds include the font style and outline, but not fallback fonts. For variable fonts they describe the default instance of the font.
+ * The bounds include the font style and outline, but not fallback fonts. For
+ * variable fonts they describe the default instance of the font.
  *
  * \param font the font to query.
  * \param minx a pointer filled in with the minimum x coordinate, may be NULL.
@@ -1255,9 +1262,11 @@ typedef struct TTF_FontFeature
 /**
  * Set the OpenType features used when shaping text with a font.
  *
- * This sets the complete set of features to use when shaping text with this font. Features that aren't in this list keep their default settings.
+ * This sets the complete set of features to use when shaping text with this
+ * font. Features that aren't in this list keep their default settings.
  *
- * The kerning setting from TTF_SetFontKerning() is applied before these features, so a "kern" feature in this list overrides it.
+ * The kerning setting from TTF_SetFontKerning() is applied before these
+ * features, so a "kern" feature in this list overrides it.
  *
  * This updates any TTF_Text objects using this font.
  *
@@ -1265,7 +1274,8 @@ typedef struct TTF_FontFeature
  *
  * \param font the font to modify.
  * \param features an array of features, may be NULL if count is 0.
- * \param count the number of features in the array, or 0 to remove all the features.
+ * \param count the number of features in the array, or 0 to remove all the
+ *              features.
  * \returns true on success or false on failure; call SDL_GetError() for more
  *          information.
  *
@@ -1282,8 +1292,12 @@ extern SDL_DECLSPEC bool SDLCALL TTF_SetFontFeatures(TTF_Font *font, const TTF_F
  * Get the OpenType features used when shaping text with a font.
  *
  * \param font the font to query.
- * \param count a pointer filled in with the number of features returned, may be NULL.
- * \returns a 0 terminated array of the features set with TTF_SetFontFeatures(), or NULL on failure; call SDL_GetError() for more information. This should be freed with SDL_free() when it is no longer needed.
+ * \param count a pointer filled in with the number of features returned, may
+ *              be NULL.
+ * \returns a 0 terminated array of the features set with
+ *          TTF_SetFontFeatures(), or NULL on failure; call SDL_GetError() for
+ *          more information. This should be freed with SDL_free() when it is
+ *          no longer needed.
  *
  * \threadsafety This function should be called on the thread that created the
  *               font.
