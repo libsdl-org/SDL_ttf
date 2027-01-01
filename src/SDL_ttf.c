@@ -4756,7 +4756,6 @@ struct TTF_TextLayout
 {
     TTF_Direction direction;
     Uint32 script; // ISO 15924 script tag
-    int font_height;
     int wrap_length;
     bool wrap_whitespace_visible;
     int *lines;
@@ -5136,10 +5135,6 @@ bool TTF_SetTextFont(TTF_Text *text, TTF_Font *font)
 
     if (text->internal->font) {
         AddFontTextReference(text->internal->font, text);
-
-        text->internal->layout->font_height = font->height;
-    } else {
-        text->internal->layout->font_height = 0;
     }
     text->internal->needs_layout_update = true;
 
@@ -5518,6 +5513,16 @@ bool TTF_GetTextSize(TTF_Text *text, int *w, int *h)
     return true;
 }
 
+static int GetTextFontHeight(TTF_Text *text)
+{
+    // Use the current font height, since the font size can change
+    TTF_Font *font = text->internal->font;
+    if (!font) {
+        return 0;
+    }
+    return font->height;
+}
+
 bool TTF_GetTextSubString(TTF_Text *text, int offset, TTF_SubString *substring)
 {
     if (substring) {
@@ -5532,7 +5537,7 @@ bool TTF_GetTextSubString(TTF_Text *text, int offset, TTF_SubString *substring)
     }
 
     if (text->internal->num_clusters == 0) {
-        substring->rect.h = text->internal->layout->font_height;
+        substring->rect.h = GetTextFontHeight(text);
         return true;
     }
 
@@ -5603,7 +5608,7 @@ bool TTF_GetTextSubStringForLine(TTF_Text *text, int line, TTF_SubString *substr
     }
 
     if (text->internal->num_clusters == 0) {
-        substring->rect.h = text->internal->layout->font_height;
+        substring->rect.h = GetTextFontHeight(text);
         return true;
     }
 
@@ -5666,7 +5671,7 @@ TTF_SubString **TTF_GetTextSubStringsForRange(TTF_Text *text, int offset, int le
         result[0] = substring;
         result[1] = NULL;
         SDL_zerop(substring);
-        substring->rect.h = text->internal->layout->font_height;
+        substring->rect.h = GetTextFontHeight(text);
 
         if (count) {
             *count = 1;
@@ -5769,7 +5774,7 @@ bool TTF_GetTextSubStringForPoint(TTF_Text *text, int x, int y, TTF_SubString *s
     }
 
     if (text->internal->num_clusters == 0) {
-        substring->rect.h = text->internal->layout->font_height;
+        substring->rect.h = GetTextFontHeight(text);
         return true;
     }
 
