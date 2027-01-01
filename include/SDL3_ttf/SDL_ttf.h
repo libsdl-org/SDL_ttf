@@ -747,6 +747,9 @@ extern SDL_DECLSPEC TTF_HorizontalAlignment SDLCALL TTF_GetFontWrapAlignment(con
  *
  * This is usually equal to point size.
  *
+ * This doesn't include the font outline, which adds 2 * outline pixels to the
+ * text height.
+ *
  * \param font the font to query.
  * \returns the font's height.
  *
@@ -803,6 +806,11 @@ extern SDL_DECLSPEC void SDLCALL TTF_SetFontLineSkip(TTF_Font *font, int lineski
 
 /**
  * Query the spacing between lines of text for a font.
+ *
+ * This is the distance between the baselines of lines of text, and doesn't
+ * include adjustment for the font outline, so the outlines of adjacent lines
+ * can touch or overlap. You can use TTF_SetFontLineSkip() to add more space
+ * between lines.
  *
  * \param font the font to query.
  * \returns the font's recommended spacing.

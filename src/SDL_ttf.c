@@ -4476,11 +4476,24 @@ static int SDLCALL SortClusters(const void *a, const void *b)
     return (A->offset - B->offset);
 }
 
+static void SetEmptyLineRect(TTF_Text *text, TTF_SubString *cluster)
+{
+    TTF_Font *font = text->internal->font;
+    if (!font) {
+        SDL_zero(cluster->rect);
+        return;
+    }
+
+    cluster->rect.x = (cluster->line_index == 0) ? text->internal->x : 0;
+    cluster->rect.y = text->internal->y + cluster->line_index * font->lineskip + font->outline;
+    cluster->rect.w = 0;
+    cluster->rect.h = font->height;
+}
+
 static int CalculateClusterLengths(TTF_Text *text, TTF_SubString *clusters, int num_clusters, size_t length, int *lines)
 {
     SDL_qsort(clusters, num_clusters, sizeof(*clusters), SortClusters);
 
-    TTF_Font *font = text->internal->font;
     int i;
     const TTF_SubString *src = clusters;
     TTF_SubString *last = NULL;
@@ -4515,8 +4528,7 @@ static int CalculateClusterLengths(TTF_Text *text, TTF_SubString *clusters, int 
 
         if (cluster->flags & TTF_SUBSTRING_LINE_END) {
             if (cluster->flags & TTF_SUBSTRING_LINE_START) {
-                cluster->rect.y = cluster->line_index * font->lineskip;
-                cluster->rect.h = font->height;
+                SetEmptyLineRect(text, cluster);
             } else {
                 SDL_copyp(&cluster->rect, &clusters[cluster->cluster_index - 1].rect);
                 if ((cluster->flags & TTF_SUBSTRING_DIRECTION_MASK) != TTF_DIRECTION_RTL) {
@@ -4528,8 +4540,7 @@ static int CalculateClusterLengths(TTF_Text *text, TTF_SubString *clusters, int 
             if (last) {
                 if (last->length > 0 && text->text[last->offset + last->length - 1] == '\n') {
                     cluster->line_index = last->line_index + 1;
-                    cluster->rect.y = (cluster->line_index * font->lineskip);
-                    cluster->rect.h = font->height;
+                    SetEmptyLineRect(text, cluster);
                 } else {
                     cluster->line_index = last->line_index;
                     SDL_copyp(&cluster->rect, &last->rect);
@@ -4539,7 +4550,7 @@ static int CalculateClusterLengths(TTF_Text *text, TTF_SubString *clusters, int 
                     cluster->rect.w = 0;
                 }
             } else {
-                cluster->rect.h = font->height;
+                SetEmptyLineRect(text, cluster);
             }
         }
 
@@ -5164,16 +5175,6 @@ bool TTF_GetTextSize(TTF_Text *text, int *w, int *h)
     return true;
 }
 
-static int GetTextFontHeight(TTF_Text *text)
-{
-    // Use the current font height, since the font size can change
-    TTF_Font *font = text->internal->font;
-    if (!font) {
-        return 0;
-    }
-    return font->height;
-}
-
 bool TTF_GetTextSubString(TTF_Text *text, int offset, TTF_SubString *substring)
 {
     if (substring) {
@@ -5188,7 +5189,7 @@ bool TTF_GetTextSubString(TTF_Text *text, int offset, TTF_SubString *substring)
     }
 
     if (text->internal->num_clusters == 0) {
-        substring->rect.h = GetTextFontHeight(text);
+        SetEmptyLineRect(text, substring);
         return true;
     }
 
@@ -5259,7 +5260,7 @@ bool TTF_GetTextSubStringForLine(TTF_Text *text, int line, TTF_SubString *substr
     }
 
     if (text->internal->num_clusters == 0) {
-        substring->rect.h = GetTextFontHeight(text);
+        SetEmptyLineRect(text, substring);
         return true;
     }
 
@@ -5322,7 +5323,7 @@ TTF_SubString **TTF_GetTextSubStringsForRange(TTF_Text *text, int offset, int le
         result[0] = substring;
         result[1] = NULL;
         SDL_zerop(substring);
-        substring->rect.h = GetTextFontHeight(text);
+        SetEmptyLineRect(text, substring);
 
         if (count) {
             *count = 1;
@@ -5425,7 +5426,7 @@ bool TTF_GetTextSubStringForPoint(TTF_Text *text, int x, int y, TTF_SubString *s
     }
 
     if (text->internal->num_clusters == 0) {
-        substring->rect.h = GetTextFontHeight(text);
+        SetEmptyLineRect(text, substring);
         return true;
     }
 
