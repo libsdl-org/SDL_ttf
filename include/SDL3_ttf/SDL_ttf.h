@@ -1532,13 +1532,22 @@ extern SDL_DECLSPEC bool SDLCALL TTF_GetStringSize(TTF_Font *font, const char *t
 /**
  * Calculate the bounding box of the pixels drawn for a string of UTF-8 text.
  *
- * TTF_GetStringSize() returns the size of the area the text is laid out in, which includes space around the glyphs, such as the spacing after the last character and the full height of the font. This function returns the rectangle that contains only the pixels that are drawn, which is useful for centering text visually.
+ * TTF_GetStringSize() returns the size of the area the text is laid out in,
+ * which includes space around the glyphs, such as the spacing after the last
+ * character and the full height of the font. This function returns the
+ * rectangle that contains only the pixels that are drawn, which is useful for
+ * centering text visually.
  *
- * The rectangle is relative to the top left of the area measured by TTF_GetStringSize(), and the top left of the surface created by TTF_RenderText_Blended(). It includes the font outline and the underline and strikethrough styles, and is empty if no pixels are drawn, e.g. for text that only contains whitespace.
+ * The rectangle is relative to the top left of the area measured by
+ * TTF_GetStringSize(), and the top left of the surface created by
+ * TTF_RenderText_Blended(). It includes the font outline and the underline
+ * and strikethrough styles, and is empty if no pixels are drawn, e.g. for
+ * text that only contains whitespace.
  *
  * \param font the font to query.
  * \param text text to calculate, in UTF-8 encoding.
- * \param length the length of the text, in bytes, or 0 for null terminated text.
+ * \param length the length of the text, in bytes, or 0 for null terminated
+ *               text.
  * \param rect a pointer filled in with the bounding box of the drawn pixels.
  * \returns true on success or false on failure; call SDL_GetError() for more
  *          information.
@@ -1585,19 +1594,30 @@ extern SDL_DECLSPEC bool SDLCALL TTF_GetStringBoundingBox(TTF_Font *font, const 
 extern SDL_DECLSPEC bool SDLCALL TTF_GetStringSizeWrapped(TTF_Font *font, const char *text, size_t length, int wrap_width, int *w, int *h);
 
 /**
- * Calculate the bounding box of the pixels drawn for a string of UTF-8 text wrapped to multiple lines.
+ * Calculate the bounding box of the pixels drawn for a string of UTF-8 text
+ * wrapped to multiple lines.
  *
- * TTF_GetStringSizeWrapped() returns the size of the area the text is laid out in, which includes space around the glyphs, such as the spacing after the last character on each line and the full height of each line. This function returns the rectangle that contains only the pixels that are drawn, which is useful for centering text visually.
+ * TTF_GetStringSizeWrapped() returns the size of the area the text is laid
+ * out in, which includes space around the glyphs, such as the spacing after
+ * the last character on each line and the full height of each line. This
+ * function returns the rectangle that contains only the pixels that are
+ * drawn, which is useful for centering text visually.
  *
- * The rectangle is relative to the top left of the area measured by TTF_GetStringSizeWrapped(), and the top left of the surface created by TTF_RenderText_Blended_Wrapped(). It includes the font outline and the underline and strikethrough styles, and is empty if no pixels are drawn, e.g. for text that only contains whitespace.
+ * The rectangle is relative to the top left of the area measured by
+ * TTF_GetStringSizeWrapped(), and the top left of the surface created by
+ * TTF_RenderText_Blended_Wrapped(). It includes the font outline and the
+ * underline and strikethrough styles, and is empty if no pixels are drawn,
+ * e.g. for text that only contains whitespace.
  *
- * Text is wrapped to multiple lines on line endings and on word boundaries if it extends beyond `wrap_width` in pixels.
+ * Text is wrapped to multiple lines on line endings and on word boundaries if
+ * it extends beyond `wrap_width` in pixels.
  *
  * If wrap_width is 0, this function will only wrap on newline characters.
  *
  * \param font the font to query.
  * \param text text to calculate, in UTF-8 encoding.
- * \param length the length of the text, in bytes, or 0 for null terminated text.
+ * \param length the length of the text, in bytes, or 0 for null terminated
+ *               text.
  * \param wrap_width the maximum width or 0 to wrap on newline characters.
  * \param rect a pointer filled in with the bounding box of the drawn pixels.
  * \returns true on success or false on failure; call SDL_GetError() for more
@@ -3157,9 +3177,16 @@ extern SDL_DECLSPEC bool SDLCALL TTF_GetTextSize(TTF_Text *text, int *w, int *h)
 /**
  * Get the bounding box of the pixels drawn for a text object.
  *
- * TTF_GetTextSize() returns the size of the area the text is laid out in, which includes space around the glyphs, such as the spacing after the last character on each line and the full height of each line. This function returns the rectangle that contains only the pixels that are drawn, which is useful for centering text visually.
+ * TTF_GetTextSize() returns the size of the area the text is laid out in,
+ * which includes space around the glyphs, such as the spacing after the last
+ * character on each line and the full height of each line. This function
+ * returns the rectangle that contains only the pixels that are drawn, which
+ * is useful for centering text visually.
  *
- * The rectangle is relative to the position the text is drawn at, with y increasing downward. It includes the text position, the font outline, and the underline and strikethrough styles, and is empty if no pixels are drawn, e.g. for text that only contains whitespace.
+ * The rectangle is relative to the position the text is drawn at, with y
+ * increasing downward. It includes the text position, the font outline, and
+ * the underline and strikethrough styles, and is empty if no pixels are
+ * drawn, e.g. for text that only contains whitespace.
  *
  * \param text the TTF_Text to query.
  * \param rect a pointer filled in with the bounding box of the drawn pixels.
