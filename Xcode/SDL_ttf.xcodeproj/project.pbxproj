@@ -33,6 +33,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		6313D9DB30E844B500A26A7A /* hvf.c in Sources */ = {isa = PBXBuildFile; fileRef = 6313D9DA30E844B500A26A7A /* hvf.c */; };
 		7FC2F5DC285AC0D600836845 /* CMake in Resources */ = {isa = PBXBuildFile; fileRef = 7FC2F5DB285AC0D600836845 /* CMake */; };
 		BE48FD5F07AFA17000BB41DA /* SDL_ttf.h in Headers */ = {isa = PBXBuildFile; fileRef = 1014BAEA010A4B677F000001 /* SDL_ttf.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		BE48FD6207AFA17000BB41DA /* SDL_ttf.c in Sources */ = {isa = PBXBuildFile; fileRef = F567D67A01CD962A01F3E8B9 /* SDL_ttf.c */; };
@@ -131,6 +132,7 @@
 
 /* Begin PBXFileReference section */
 		1014BAEA010A4B677F000001 /* SDL_ttf.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; name = SDL_ttf.h; path = ../include/SDL3_ttf/SDL_ttf.h; sourceTree = SOURCE_ROOT; };
+		6313D9DA30E844B500A26A7A /* hvf.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = hvf.c; path = ../external/freetype/src/hvf/hvf.c; sourceTree = SOURCE_ROOT; };
 		7FC2F5DB285AC0D600836845 /* CMake */ = {isa = PBXFileReference; lastKnownFileType = folder; path = CMake; sourceTree = "<group>"; };
 		BE48FD6607AFA17000BB41DA /* Info-Framework.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Framework.plist"; sourceTree = "<group>"; };
 		BE48FD6707AFA17000BB41DA /* SDL3_ttf.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = SDL3_ttf.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -374,6 +376,7 @@
 				F384BB87261EC0DE0028A248 /* ftsystem.c */,
 				F384BB8A261EC0DE0028A248 /* fttype1.c */,
 				F384BB88261EC0DE0028A248 /* ftwinfnt.c */,
+				6313D9DA30E844B500A26A7A /* hvf.c */,
 				F384BC5A261EC1DF0028A248 /* pcf.c */,
 				F384BC65261EC1F30028A248 /* pfr.c */,
 				F384BC70261EC2050028A248 /* psaux.c */,
@@ -636,6 +639,7 @@
 				F384BC66261EC1F30028A248 /* pfr.c in Sources */,
 				F384BC19261EC1440028A248 /* ftbzip2.c in Sources */,
 				F384BCF2261EC5130028A248 /* ftcache.c in Sources */,
+				6313D9DB30E844B500A26A7A /* hvf.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
