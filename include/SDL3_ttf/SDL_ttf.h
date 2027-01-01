@@ -599,6 +599,12 @@ extern SDL_DECLSPEC TTF_FontStyleFlags SDLCALL TTF_GetFontStyle(const TTF_Font *
  * `TTF_PROP_FONT_OUTLINE_LINE_JOIN_NUMBER`, and
  * `TTF_PROP_FONT_OUTLINE_MITER_LIMIT_NUMBER` when setting the font outline.
  *
+ * The outline adds `outline` pixels around each glyph without changing the
+ * glyph advances, so each line of text is 2 * `outline` pixels wider. To draw
+ * the same text without an outline on top of outlined text, wrap it at the
+ * outlined wrap width minus 2 * `outline`, so the lines break in the same
+ * places, and offset it by `outline` pixels in each direction.
+ *
  * This updates any TTF_Text objects using this font, and clears
  * already-generated glyphs, if any, from the cache.
  *
@@ -612,6 +618,7 @@ extern SDL_DECLSPEC TTF_FontStyleFlags SDLCALL TTF_GetFontStyle(const TTF_Font *
  *
  * \since This function is available since SDL_ttf 3.0.0.
  *
+ * \sa TTF_CopyFont
  * \sa TTF_GetFontOutline
  */
 extern SDL_DECLSPEC bool SDLCALL TTF_SetFontOutline(TTF_Font *font, int outline);
