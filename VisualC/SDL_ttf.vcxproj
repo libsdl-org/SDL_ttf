@@ -238,6 +238,7 @@
     <ClCompile Include="..\external\freetype\src\cff\cff.c" />
     <ClCompile Include="..\external\freetype\src\cid\type1cid.c" />
     <ClCompile Include="..\external\freetype\src\gzip\ftgzip.c" />
+    <ClCompile Include="..\external\freetype\src\hvf\hvf.c" />
     <ClCompile Include="..\external\freetype\src\lzw\ftlzw.c" />
     <ClCompile Include="..\external\freetype\src\pcf\pcf.c" />
     <ClCompile Include="..\external\freetype\src\pfr\pfr.c" />

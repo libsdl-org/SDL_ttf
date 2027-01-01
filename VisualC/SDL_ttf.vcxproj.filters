@@ -111,6 +111,10 @@
     <ClCompile Include="..\external\freetype\src\gzip\ftgzip.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
+    </ClCompile>
+    <ClCompile Include="..\external\freetype\src\hvf\hvf.c">
+      <Filter>Sources\FreeType</Filter>
+    </ClCompile>
     <ClCompile Include="..\external\freetype\src\lzw\ftlzw.c">
       <Filter>Sources\FreeType</Filter>
     </ClCompile>
