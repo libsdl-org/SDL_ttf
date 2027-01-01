@@ -2579,9 +2579,27 @@ extern SDL_DECLSPEC TTF_GLTextEngineWinding SDLCALL TTF_GetGLTextEngineWinding(c
  *
  * \since This function is available since SDL_ttf 3.0.0.
  *
+ * \sa TTF_CopyText
  * \sa TTF_DestroyText
  */
 extern SDL_DECLSPEC TTF_Text * SDLCALL TTF_CreateText(TTF_TextEngine *engine, TTF_Font *font, const char *text, size_t length);
+
+/**
+ * Create a copy of an existing text object.
+ *
+ * \param text the TTF_Text to copy.
+ * \returns a TTF_Text object or NULL on failure; call SDL_GetError() for more
+ *          information.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               text.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_CreateText
+ * \sa TTF_DestroyText
+ */
+extern SDL_DECLSPEC TTF_Text * SDLCALL TTF_CopyText(TTF_Text *text);
 
 /**
  * Get the properties associated with a text object.

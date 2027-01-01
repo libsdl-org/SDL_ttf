@@ -4809,6 +4809,36 @@ TTF_Text *TTF_CreateText(TTF_TextEngine *engine, TTF_Font *font, const char *tex
     return result;
 }
 
+TTF_Text *TTF_CopyText(TTF_Text *text)
+{
+    TTF_CHECK_POINTER("text", text, NULL);
+
+    TTF_Text *result = TTF_CreateText(text->internal->engine, text->internal->font, text->text, 0);
+    if (!result) {
+        return NULL;
+    }
+
+    result->internal->color = text->internal->color;
+    result->internal->x = text->internal->x;
+    result->internal->y = text->internal->y;
+
+    TTF_TextLayout *src = text->internal->layout;
+    TTF_TextLayout *dst = result->internal->layout;
+    dst->direction = src->direction;
+    dst->script = src->script;
+    dst->wrap_length = src->wrap_length;
+    dst->wrap_whitespace_visible = src->wrap_whitespace_visible;
+
+    if (text->internal->props) {
+        SDL_PropertiesID props = TTF_GetTextProperties(result);
+        if (!props || !SDL_CopyProperties(text->internal->props, props)) {
+            TTF_DestroyText(result);
+            return NULL;
+        }
+    }
+    return result;
+}
+
 static int SDLCALL SortClusters(const void *a, const void *b)
 {
     TTF_SubString *A = (TTF_SubString *)a;
