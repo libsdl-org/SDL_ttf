@@ -879,9 +879,11 @@ extern SDL_DECLSPEC int SDLCALL TTF_GetFontDescent(const TTF_Font *font);
 /**
  * Query the cap height of a font.
  *
- * This is the height of flat capital letters like 'H' above the baseline. It is a positive value, relative to the baseline.
+ * This is the height of flat capital letters like 'H' above the baseline. It
+ * is a positive value, relative to the baseline.
  *
- * This comes from the font's OS/2 table if available, otherwise it is measured from the 'H' glyph. If neither is available, this returns 0.
+ * This comes from the font's OS/2 table if available, otherwise it is
+ * measured from the 'H' glyph. If neither is available, this returns 0.
  *
  * This includes adjustment for any font outline.
  *
@@ -900,9 +902,11 @@ extern SDL_DECLSPEC int SDLCALL TTF_GetFontCapHeight(const TTF_Font *font);
 /**
  * Query the x-height of a font.
  *
- * This is the height of flat lowercase letters like 'x' above the baseline. It is a positive value, relative to the baseline.
+ * This is the height of flat lowercase letters like 'x' above the baseline.
+ * It is a positive value, relative to the baseline.
  *
- * This comes from the font's OS/2 table if available, otherwise it is measured from the 'x' glyph. If neither is available, this returns 0.
+ * This comes from the font's OS/2 table if available, otherwise it is
+ * measured from the 'x' glyph. If neither is available, this returns 0.
  *
  * This includes adjustment for any font outline.
  *
