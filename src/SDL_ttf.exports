@@ -134,4 +134,7 @@ _TTF_GetFontCapHeight
 _TTF_GetFontXHeight
 _TTF_GetFontCodepoints
 _TTF_CopyText
+_TTF_GetStringBoundingBox
+_TTF_GetTextBoundingBox
+_TTF_GetStringBoundingBoxWrapped
 # extra symbols go here (don't modify this line)

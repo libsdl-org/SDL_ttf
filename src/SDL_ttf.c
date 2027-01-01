@@ -4287,6 +4287,110 @@ bool TTF_MeasureString(TTF_Font *font, const char *text, size_t length, int max_
     return MeasureString(font, text, length, font->direction, font->script, max_width, measured_width, measured_length);
 }
 
+static void AddBoundingBox(SDL_Rect *bounds, int x, int y, int w, int h)
+{
+    if (w <= 0 || h <= 0) {
+        return;
+    }
+
+    SDL_Rect rect = { x, y, w, h };
+    if (SDL_RectEmpty(bounds)) {
+        *bounds = rect;
+    } else {
+        SDL_GetRectUnion(bounds, &rect, bounds);
+    }
+}
+
+// Add the glyphs and lines drawn for the current font positions, using the same glyph images and positions as TTF_RenderText_Blended()
+static bool AddLineBoundingBox(TTF_Font *font, int xstart, int ystart, int xoffset, int line_width, const SDL_Rect *area, SDL_Rect *bounds)
+{
+    SDL_Rect rect;
+
+    GlyphPositions *positions = font->positions;
+    for (int i = 0; i < positions->len; ++i) {
+        GlyphPosition *pos = &positions->pos[i];
+        TTF_Image *image;
+
+        if (!Find_GlyphByIndex(pos->font, pos->index, 0, 0, CACHED_COLOR, 0, font->render_subpixel ? CACHED_SUBPIX : 0, pos->x & 63, NULL, &image)) {
+            return false;
+        }
+        if (!image->buffer) {
+            continue;
+        }
+
+        rect.x = xstart + xoffset + FT_FLOOR(pos->x) + image->left;
+        rect.y = ystart + FT_FLOOR(pos->y) - image->top;
+        rect.w = image->width;
+        rect.h = image->rows;
+        if (pos->font->render_sdf) {
+            // The SDF image extends past the glyph by the spread on each side
+            rect.x += DEFAULT_SDF_SPREAD;
+            rect.y += DEFAULT_SDF_SPREAD;
+            rect.w -= 2 * DEFAULT_SDF_SPREAD;
+            rect.h -= 2 * DEFAULT_SDF_SPREAD;
+        }
+        if (SDL_GetRectIntersection(&rect, area, &rect)) {
+            AddBoundingBox(bounds, rect.x, rect.y, rect.w, rect.h);
+        }
+    }
+
+    if (font->direction != TTF_DIRECTION_TTB && font->direction != TTF_DIRECTION_BTT) {
+        if (TTF_HANDLE_STYLE_UNDERLINE(font)) {
+            rect.x = xoffset;
+            rect.y = ystart + font->underline_top_row;
+            rect.w = line_width;
+            rect.h = font->line_thickness;
+            if (SDL_GetRectIntersection(&rect, area, &rect)) {
+                AddBoundingBox(bounds, rect.x, rect.y, rect.w, rect.h);
+            }
+        }
+        if (TTF_HANDLE_STYLE_STRIKETHROUGH(font)) {
+            rect.x = xoffset;
+            rect.y = ystart + font->strikethrough_top_row;
+            rect.w = line_width;
+            rect.h = font->line_thickness;
+            if (SDL_GetRectIntersection(&rect, area, &rect)) {
+                AddBoundingBox(bounds, rect.x, rect.y, rect.w, rect.h);
+            }
+        }
+    }
+    return true;
+}
+
+bool TTF_GetStringBoundingBox(TTF_Font *font, const char *text, size_t length, SDL_Rect *rect)
+{
+    int xstart, ystart, width, height;
+
+    if (rect) {
+        SDL_zerop(rect);
+    }
+
+    TTF_CHECK_INITIALIZED(false);
+    TTF_CHECK_FONT(font, false);
+    TTF_CHECK_POINTER("text", text, false);
+    TTF_CHECK_POINTER("rect", rect, false);
+
+    length = GetStringLength(text, length);
+    if (!TTF_Size_Internal(font, text, length, font->direction, font->script, &width, &height, &xstart, &ystart, NO_MEASUREMENT)) {
+        return false;
+    }
+    if (!width) {
+        // Nothing is rendered
+        return true;
+    }
+
+    // The rendered glyphs are clipped to the surface, which includes any SDF padding
+    int padding = font->render_sdf ? DEFAULT_SDF_SPREAD : 0;
+    SDL_Rect area = { -padding, -padding, width + 2 * padding, height + 2 * padding };
+
+    SDL_Rect bounds = { 0, 0, 0, 0 };
+    if (!AddLineBoundingBox(font, xstart, ystart, 0, width, &area, &bounds)) {
+        return false;
+    }
+    *rect = bounds;
+    return true;
+}
+
 static SDL_Surface* TTF_Render_Internal(TTF_Font *font, const char *text, size_t length, SDL_Color fg, SDL_Color bg, const render_mode_t render_mode)
 {
     Uint32 color;
@@ -4627,6 +4731,67 @@ done:
 bool TTF_GetStringSizeWrapped(TTF_Font *font, const char *text, size_t length, int wrap_width, int *w, int *h)
 {
     return GetWrappedLines(font, text, length, font->direction, font->script, 0, wrap_width, true, NULL, NULL, w, h);
+}
+
+bool TTF_GetStringBoundingBoxWrapped(TTF_Font *font, const char *text, size_t length, int wrap_width, SDL_Rect *rect)
+{
+    int width, height, numLines = 0;
+    TTF_Line *strLines = NULL;
+    bool result = false;
+
+    if (rect) {
+        SDL_zerop(rect);
+    }
+
+    TTF_CHECK_INITIALIZED(false);
+    TTF_CHECK_FONT(font, false);
+    TTF_CHECK_POINTER("text", text, false);
+    TTF_CHECK_POINTER("rect", rect, false);
+
+    length = GetStringLength(text, length);
+    if (!GetWrappedLines(font, text, length, font->direction, font->script, 0, wrap_width, true, &strLines, &numLines, &width, &height)) {
+        // Text with zero width isn't an error, nothing is rendered
+        if (wrap_width >= 0 &&
+            TTF_Size_Internal(font, text, length, font->direction, font->script, &width, NULL, NULL, NULL, NO_MEASUREMENT) && !width) {
+            return true;
+        }
+        return false;
+    }
+
+    // The rendered glyphs are clipped to the surface, which includes any SDF padding
+    int padding = font->render_sdf ? DEFAULT_SDF_SPREAD : 0;
+    SDL_Rect area = { -padding, -padding, width + 2 * padding, height + 2 * padding };
+
+    // Use the same line layout as TTF_RenderText_Blended_Wrapped()
+    SDL_Rect bounds = { 0, 0, 0, 0 };
+    for (int i = 0; i < numLines; i++) {
+        int xstart, ystart, line_width, xoffset;
+
+        if (!TTF_Size_Internal(font, strLines[i].text, strLines[i].length, font->direction, font->script, &line_width, NULL, &xstart, &ystart, NO_MEASUREMENT)) {
+            goto done;
+        }
+
+        ystart += i * font->lineskip;
+
+        if (font->horizontal_align == TTF_HORIZONTAL_ALIGN_RIGHT) {
+            xoffset = (width - line_width);
+        } else if (font->horizontal_align == TTF_HORIZONTAL_ALIGN_CENTER) {
+            xoffset = (width - line_width) / 2;
+        } else {
+            xoffset = 0;
+        }
+        xoffset = SDL_max(0, xoffset);
+
+        if (!AddLineBoundingBox(font, xstart, ystart, xoffset, line_width, &area, &bounds)) {
+            goto done;
+        }
+    }
+    *rect = bounds;
+    result = true;
+
+done:
+    SDL_free(strLines);
+    return result;
 }
 
 static SDL_Surface* TTF_Render_Wrapped_Internal(TTF_Font *font, const char *text, size_t length, SDL_Color fg, SDL_Color bg, int wrap_width, const render_mode_t render_mode)
@@ -5546,6 +5711,43 @@ static int GetTextFontHeight(TTF_Text *text)
         return 0;
     }
     return font->height;
+}
+
+bool TTF_GetTextBoundingBox(TTF_Text *text, SDL_Rect *rect)
+{
+    if (rect) {
+        SDL_zerop(rect);
+    }
+
+    TTF_CHECK_POINTER("text", text, false);
+    TTF_CHECK_POINTER("rect", rect, false);
+
+    if (!TTF_UpdateText(text)) {
+        return false;
+    }
+
+    // Use the draw operations, so this matches what the text engines draw
+    SDL_Rect bounds = { 0, 0, 0, 0 };
+    for (int i = 0; i < text->internal->num_ops; ++i) {
+        const TTF_DrawOperation *op = &text->internal->ops[i];
+
+        if (op->cmd == TTF_DRAW_COMMAND_FILL) {
+            AddBoundingBox(&bounds, op->fill.rect.x, op->fill.rect.y, op->fill.rect.w, op->fill.rect.h);
+        } else if (op->cmd == TTF_DRAW_COMMAND_COPY) {
+            SDL_Rect dst = op->copy.dst;
+            if (op->copy.glyph_font->render_sdf) {
+                // The SDF image extends past the glyph by the spread on each side
+                dst.x += DEFAULT_SDF_SPREAD;
+                dst.y += DEFAULT_SDF_SPREAD;
+                dst.w -= 2 * DEFAULT_SDF_SPREAD;
+                dst.h -= 2 * DEFAULT_SDF_SPREAD;
+            }
+            AddBoundingBox(&bounds, dst.x, dst.y, dst.w, dst.h);
+        }
+    }
+
+    *rect = bounds;
+    return true;
 }
 
 bool TTF_GetTextSubString(TTF_Text *text, int offset, TTF_SubString *substring)

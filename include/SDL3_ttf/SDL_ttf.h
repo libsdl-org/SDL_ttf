@@ -1530,6 +1530,30 @@ extern SDL_DECLSPEC bool SDLCALL TTF_GetGlyphKerning(TTF_Font *font, Uint32 prev
 extern SDL_DECLSPEC bool SDLCALL TTF_GetStringSize(TTF_Font *font, const char *text, size_t length, int *w, int *h);
 
 /**
+ * Calculate the bounding box of the pixels drawn for a string of UTF-8 text.
+ *
+ * TTF_GetStringSize() returns the size of the area the text is laid out in, which includes space around the glyphs, such as the spacing after the last character and the full height of the font. This function returns the rectangle that contains only the pixels that are drawn, which is useful for centering text visually.
+ *
+ * The rectangle is relative to the top left of the area measured by TTF_GetStringSize(), and the top left of the surface created by TTF_RenderText_Blended(). It includes the font outline and the underline and strikethrough styles, and is empty if no pixels are drawn, e.g. for text that only contains whitespace.
+ *
+ * \param font the font to query.
+ * \param text text to calculate, in UTF-8 encoding.
+ * \param length the length of the text, in bytes, or 0 for null terminated text.
+ * \param rect a pointer filled in with the bounding box of the drawn pixels.
+ * \returns true on success or false on failure; call SDL_GetError() for more
+ *          information.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               font.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetStringBoundingBoxWrapped
+ * \sa TTF_GetStringSize
+ */
+extern SDL_DECLSPEC bool SDLCALL TTF_GetStringBoundingBox(TTF_Font *font, const char *text, size_t length, SDL_Rect *rect);
+
+/**
  * Calculate the dimensions of a rendered string of UTF-8 text.
  *
  * This will report the width and height, in pixels, of the space that the
@@ -1559,6 +1583,35 @@ extern SDL_DECLSPEC bool SDLCALL TTF_GetStringSize(TTF_Font *font, const char *t
  * \since This function is available since SDL_ttf 3.0.0.
  */
 extern SDL_DECLSPEC bool SDLCALL TTF_GetStringSizeWrapped(TTF_Font *font, const char *text, size_t length, int wrap_width, int *w, int *h);
+
+/**
+ * Calculate the bounding box of the pixels drawn for a string of UTF-8 text wrapped to multiple lines.
+ *
+ * TTF_GetStringSizeWrapped() returns the size of the area the text is laid out in, which includes space around the glyphs, such as the spacing after the last character on each line and the full height of each line. This function returns the rectangle that contains only the pixels that are drawn, which is useful for centering text visually.
+ *
+ * The rectangle is relative to the top left of the area measured by TTF_GetStringSizeWrapped(), and the top left of the surface created by TTF_RenderText_Blended_Wrapped(). It includes the font outline and the underline and strikethrough styles, and is empty if no pixels are drawn, e.g. for text that only contains whitespace.
+ *
+ * Text is wrapped to multiple lines on line endings and on word boundaries if it extends beyond `wrap_width` in pixels.
+ *
+ * If wrap_width is 0, this function will only wrap on newline characters.
+ *
+ * \param font the font to query.
+ * \param text text to calculate, in UTF-8 encoding.
+ * \param length the length of the text, in bytes, or 0 for null terminated text.
+ * \param wrap_width the maximum width or 0 to wrap on newline characters.
+ * \param rect a pointer filled in with the bounding box of the drawn pixels.
+ * \returns true on success or false on failure; call SDL_GetError() for more
+ *          information.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               font.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetStringBoundingBox
+ * \sa TTF_GetStringSizeWrapped
+ */
+extern SDL_DECLSPEC bool SDLCALL TTF_GetStringBoundingBoxWrapped(TTF_Font *font, const char *text, size_t length, int wrap_width, SDL_Rect *rect);
 
 /**
  * Calculate how much of a UTF-8 string will fit in a given width.
@@ -3100,6 +3153,27 @@ extern SDL_DECLSPEC bool SDLCALL TTF_DeleteTextString(TTF_Text *text, int offset
  * \since This function is available since SDL_ttf 3.0.0.
  */
 extern SDL_DECLSPEC bool SDLCALL TTF_GetTextSize(TTF_Text *text, int *w, int *h);
+
+/**
+ * Get the bounding box of the pixels drawn for a text object.
+ *
+ * TTF_GetTextSize() returns the size of the area the text is laid out in, which includes space around the glyphs, such as the spacing after the last character on each line and the full height of each line. This function returns the rectangle that contains only the pixels that are drawn, which is useful for centering text visually.
+ *
+ * The rectangle is relative to the position the text is drawn at, with y increasing downward. It includes the text position, the font outline, and the underline and strikethrough styles, and is empty if no pixels are drawn, e.g. for text that only contains whitespace.
+ *
+ * \param text the TTF_Text to query.
+ * \param rect a pointer filled in with the bounding box of the drawn pixels.
+ * \returns true on success or false on failure; call SDL_GetError() for more
+ *          information.
+ *
+ * \threadsafety This function should be called on the thread that created the
+ *               text.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_GetTextSize
+ */
+extern SDL_DECLSPEC bool SDLCALL TTF_GetTextBoundingBox(TTF_Text *text, SDL_Rect *rect);
 
 /**
  * Flags for TTF_SubString
