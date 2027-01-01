@@ -336,6 +336,8 @@ if(SDLTTF_FREETYPE)
         set(FT_DISABLE_PNG ON CACHE BOOL "freetype png option")
         # FT_DISABLE_BROTLI variable is used by freetype
         set(FT_DISABLE_BROTLI ON CACHE BOOL "freetype option")
+        # FT_DYNAMIC_HARFBUZZ variable is used by freetype
+        set(FT_DYNAMIC_HARFBUZZ OFF CACHE BOOL "dynamic HarfBuzz")
         if(SDLTTF_HARFBUZZ)
             # FT_DISABLE_HARFBUZZ variable is used by freetype
             set(FT_DISABLE_HARFBUZZ OFF CACHE BOOL "freetype harfbuzz option" FORCE)
