@@ -2258,7 +2258,7 @@ typedef struct TTF_GPUAtlasDrawSequence
  * \param text the text to draw.
  * \returns a NULL terminated linked list of TTF_GPUAtlasDrawSequence objects
  *          or NULL if the passed text is visibly blank, e.g. "" or " ", or in
- *          case of failure; call SDL_GetError() for more information.
+ *          case of failure; call SDL_GetError() for more information. This data is automatically cleaned up and is valid until the text or its font is modified.
  *
  * \threadsafety This function should be called on the thread that created the
  *               text.
@@ -2444,7 +2444,7 @@ typedef struct TTF_GLAtlasDrawSequence
  * \param text the text to draw.
  * \returns a NULL terminated linked list of TTF_GLAtlasDrawSequence objects
  *          or NULL if the passed text is visibly blank, e.g. "" or " ", or in
- *          case of failure; call SDL_GetError() for more information.
+ *          case of failure; call SDL_GetError() for more information. This data is automatically cleaned up and is valid until the text or its font is modified.
  *
  * \threadsafety This function should be called on the thread that created the
  *               text.
