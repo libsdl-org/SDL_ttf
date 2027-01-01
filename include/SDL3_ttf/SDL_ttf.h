@@ -2215,9 +2215,9 @@ extern SDL_DECLSPEC void SDLCALL TTF_DestroyRendererTextEngine(TTF_TextEngine *e
  * \returns a TTF_TextEngine object or NULL on failure; call SDL_GetError()
  *          for more information.
  *
- * \threadsafety This function may be called on any thread, but the engine
- *               and the fonts and text used with it should only be used on
- *               that thread.
+ * \threadsafety This function may be called on any thread, but the engine and
+ *               the fonts and text used with it should only be used on that
+ *               thread.
  *
  * \since This function is available since SDL_ttf 3.0.0.
  *
@@ -2242,9 +2242,9 @@ extern SDL_DECLSPEC TTF_TextEngine * SDLCALL TTF_CreateGPUTextEngine(SDL_GPUDevi
  * \returns a TTF_TextEngine object or NULL on failure; call SDL_GetError()
  *          for more information.
  *
- * \threadsafety This function may be called on any thread, but the engine
- *               and the fonts and text used with it should only be used on
- *               that thread.
+ * \threadsafety This function may be called on any thread, but the engine and
+ *               the fonts and text used with it should only be used on that
+ *               thread.
  *
  * \since This function is available since SDL_ttf 3.0.0.
  *
