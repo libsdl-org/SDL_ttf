@@ -3338,6 +3338,96 @@ bool TTF_FontHasGlyph(TTF_Font *font, Uint32 ch)
     return (get_char_index_fallback(font, ch, NULL) > 0);
 }
 
+static bool AddFontCodepoints(TTF_Font *font, Uint32 **codepoints, int *count, int *capacity)
+{
+    if (font->visiting_fallbacks) {
+        // font fallback loop
+        return true;
+    }
+    font->visiting_fallbacks = true;
+
+    bool result = true;
+    FT_UInt idx = 0;
+    FT_ULong ch = FT_Get_First_Char(font->face, &idx);
+    while (idx != 0) {
+        // Skip 0, it's used to terminate the list
+        if (ch != 0 && ch <= SDL_MAX_UINT32) {
+            if ((*count + 1) == *capacity) {
+                int new_capacity = *capacity * 2;
+                Uint32 *new_codepoints = (Uint32 *)SDL_realloc(*codepoints, new_capacity * sizeof(**codepoints));
+                if (!new_codepoints) {
+                    result = false;
+                    break;
+                }
+                *codepoints = new_codepoints;
+                *capacity = new_capacity;
+            }
+            (*codepoints)[(*count)++] = (Uint32)ch;
+        }
+        ch = FT_Get_Next_Char(font->face, ch, &idx);
+    }
+
+    for (TTF_FontList *list = font->fallbacks; list && result; list = list->next) {
+        result = AddFontCodepoints(list->font, codepoints, count, capacity);
+    }
+
+    font->visiting_fallbacks = false;
+    return result;
+}
+
+static int SDLCALL CompareCodepoints(const void *a, const void *b)
+{
+    Uint32 A = *(const Uint32 *)a;
+    Uint32 B = *(const Uint32 *)b;
+    if (A < B) {
+        return -1;
+    }
+    if (A > B) {
+        return 1;
+    }
+    return 0;
+}
+
+Uint32 *TTF_GetFontCodepoints(TTF_Font *font, int *count)
+{
+    if (count) {
+        *count = 0;
+    }
+
+    TTF_CHECK_FONT(font, NULL);
+
+    int num_codepoints = 0;
+    int capacity = (int)font->face->num_glyphs + 1;
+    Uint32 *codepoints = (Uint32 *)SDL_malloc(capacity * sizeof(*codepoints));
+    if (!codepoints) {
+        return NULL;
+    }
+
+    if (!AddFontCodepoints(font, &codepoints, &num_codepoints, &capacity)) {
+        SDL_free(codepoints);
+        return NULL;
+    }
+
+    // Fallback fonts may add codepoints out of order or more than once
+    if (font->fallbacks && num_codepoints > 1) {
+        SDL_qsort(codepoints, num_codepoints, sizeof(*codepoints), CompareCodepoints);
+        int last = 0;
+        for (int i = 1; i < num_codepoints; ++i) {
+            if (codepoints[i] != codepoints[last]) {
+                ++last;
+                codepoints[last] = codepoints[i];
+            }
+        }
+        num_codepoints = (last + 1);
+    }
+    codepoints[num_codepoints] = 0;
+
+    if (count) {
+        *count = num_codepoints;
+    }
+    return codepoints;
+}
+
 SDL_Surface *TTF_GetGlyphImage(TTF_Font *font, Uint32 ch, TTF_ImageType *image_type)
 {
     FT_UInt idx;

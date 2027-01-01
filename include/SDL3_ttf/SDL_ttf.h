@@ -1374,8 +1374,29 @@ extern SDL_DECLSPEC TTF_FontFeature * SDLCALL TTF_GetFontFeatures(const TTF_Font
  *               font.
  *
  * \since This function is available since SDL_ttf 3.0.0.
+ *
+ * \sa TTF_GetFontCodepoints
  */
 extern SDL_DECLSPEC bool SDLCALL TTF_FontHasGlyph(TTF_Font *font, Uint32 ch);
+
+/**
+ * Get the UNICODE codepoints provided by a font.
+ *
+ * These are the codepoints for which TTF_FontHasGlyph() returns true, including those provided by fallback fonts, in increasing order.
+ *
+ * This only includes codepoints that map directly to a glyph in the font. Glyphs that are only reachable through shaping, like ligatures and alternate forms, are not included. Codepoint 0 is never included.
+ *
+ * \param font the font to query.
+ * \param count a pointer filled in with the number of codepoints returned, may be NULL.
+ * \returns a 0 terminated array of codepoints or NULL on failure; call SDL_GetError() for more information. This should be freed with SDL_free() when it is no longer needed.
+ *
+ * \threadsafety This function should be called on the thread that created the font.
+ *
+ * \since This function is available since SDL_ttf 3.4.0.
+ *
+ * \sa TTF_FontHasGlyph
+ */
+extern SDL_DECLSPEC Uint32 * SDLCALL TTF_GetFontCodepoints(TTF_Font *font, int *count);
 
 /**
  * The type of data in a glyph image

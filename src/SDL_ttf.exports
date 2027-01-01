@@ -132,4 +132,5 @@ _TTF_SetFontFeatures
 _TTF_GetFontFeatures
 _TTF_GetFontCapHeight
 _TTF_GetFontXHeight
+_TTF_GetFontCodepoints
 # extra symbols go here (don't modify this line)
